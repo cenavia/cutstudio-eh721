@@ -5,6 +5,12 @@
 
 > La etiqueta del equipo indica EH721; el panel coincide con variantes KH-720. La interfaz USB y el protocolo de esta unidad aún no se han confirmado. No se requiere instalar de nuevo CutStudio para realizar el diagnóstico.
 
+## Comprobación rápida (recomendada)
+
+Descarga [Comprobar_Plotter_USB.cmd](../drivers/Comprobar_Plotter_USB.cmd) mediante el botón de descarga de archivos de GitHub (Download raw file). Guarda el archivo con su extensión `.cmd`. Cierra cualquier aplicación de corte y ejecútalo solo si confías en su origen. Sigue los dos pasos de desconexión y conexión. No instala controladores, no cambia la configuración ni transmite al plotter.
+
+La pantalla muestra si Windows detectó un puerto USB-serial, una interfaz USB sin COM, un posible error USB o ningún dispositivo USB nuevo. Solo una conexión USB-serial sana es candidata para CutStudio v0.2; el resultado no confirma que el plotter acepte HP-GL. Si Windows bloquea la ejecución, no desactives las protecciones: usa el procedimiento manual de esta guía.
+
 ## 1. Cerrar la aplicación y comprobar el equipo
 
 1. Cierra CutStudio y cualquier software de corte.
