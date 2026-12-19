@@ -43,57 +43,70 @@ namespace CutStudio {
   readonly Label title=new Label(),status=new Label(),metrics=new Label(),fileLabel=new Label(),converterLabel=new Label();
   readonly NumericUpDown width=Number(50,0.1m,10000,2),materialW=Number(630,10,630,1),materialH=Number(500,10,10000,1),margin=Number(10,0,100,1),unitX=Number(40,1,200,3),unitY=Number(40,1,200,3);
   readonly CheckBox mirror=new CheckBox{Text="Espejo X",AutoSize=true},invert=new CheckBox{Text="Invertir eje Y",AutoSize=true,Checked=true},confirmed=new CheckBox{Text="Confirmé puerto, origen y escala",AutoSize=true},large=new CheckBox{Text="Permitir envío > 2 KB (avanzado)",AutoSize=true};
-  readonly ComboBox ports=new ComboBox(),baud=new ComboBox(),flow=new ComboBox();
+  readonly ComboBox ports=new ComboBox(),baud=new ComboBox(),flow=new ComboBox(),protocol=new ComboBox();
   readonly Button send=new Button(),cancel=new Button(),import=new Button(),sample=new Button(),export=new Button(),proof=new Button(),convert=new Button(),refresh=new Button();
   readonly Label connection=new Label(); readonly Button probe=new Button(); readonly System.Windows.Forms.Timer detectionTimer=new System.Windows.Forms.Timer(); string probedKey=""; bool refreshing, targetSeen, scanFailed; string scanError="";
   PlotterEndpoint Selected=>ports.SelectedItem as PlotterEndpoint;
-  readonly ProgressBar progress=new ProgressBar();readonly FlowLayoutPanel sidebar=new FlowLayoutPanel();
+  readonly ProgressBar progress=new ProgressBar(); readonly Label lastResult=new Label(); readonly TextBox log=new TextBox(); readonly Button copyLog=new Button(),verifyCdr=new Button(); FlowLayoutPanel sidebar;
   Drawing drawing;Job job;string converter=Converter.FindConverter(); CancellationTokenSource sending;bool busy,changing;
   public MainForm(){
-   Text="CutStudio | EH721 - v0.3 USB piloto";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1210,850);MinimumSize=new Size(850,620);Font=new Font("Segoe UI",10);BackColor=Color.White;
-   var top=new Panel{Dock=DockStyle.Top,Height=78,BackColor=Dark,Padding=new Padding(20,11,20,8)};
+   Text="CutStudio | EH721 - v0.4 piloto";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1100,680);MinimumSize=new Size(760,510);WindowState=FormWindowState.Maximized;Font=new Font("Segoe UI",10);BackColor=Color.White;
+   var top=new Panel{Dock=DockStyle.Fill,Height=70,BackColor=Dark,Padding=new Padding(20,11,20,8)};
    title.Text="CutStudio   /   EH721";title.ForeColor=Color.White;title.Font=new Font("Segoe UI",19,FontStyle.Bold);title.AutoSize=true;title.Location=new Point(20,8);top.Controls.Add(title);
-   var subtitle=new Label{Text="Preparación vectorial y corte · HP-GL · Piloto",ForeColor=Color.FromArgb(173,193,205),AutoSize=true,Location=new Point(23,48)};top.Controls.Add(subtitle);
+   var subtitle=new Label{Text="Preparación vectorial y corte · USB piloto",ForeColor=Color.FromArgb(173,193,205),AutoSize=true,Location=new Point(23,48)};top.Controls.Add(subtitle);
    connection.Dock=DockStyle.Right;connection.Width=410;connection.Padding=new Padding(5,4,4,0);connection.Font=new Font("Segoe UI",10,FontStyle.Bold);connection.ForeColor=Color.White;connection.Text="Buscando plotter...";top.Controls.Add(connection);
-   var toolbar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=60,Padding=new Padding(14,10,8,5),BackColor=Color.White,WrapContents=false};
+   var toolbar=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=52,Padding=new Padding(14,10,8,5),BackColor=Color.White,WrapContents=false};
    ButtonStyle(import,"Abrir CDR / SVG",true);ButtonStyle(sample,"Diseño de prueba",false);ButtonStyle(export,"Exportar PLT",false);ButtonStyle(proof,"Imprimir vista (papel)",false);
    toolbar.Controls.AddRange(new Control[]{import,sample,export,proof});
-   var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1};body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,355));
+   var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1};body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,380));
    var left=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Padding=new Padding(14,0,8,12)};left.RowStyles.Add(new RowStyle(SizeType.Absolute,42));left.RowStyles.Add(new RowStyle(SizeType.Percent,100));left.RowStyles.Add(new RowStyle(SizeType.Absolute,55));
    fileLabel.Text="Sin diseño";fileLabel.Dock=DockStyle.Fill;fileLabel.AutoEllipsis=true;fileLabel.Font=new Font("Segoe UI",12,FontStyle.Bold);fileLabel.TextAlign=ContentAlignment.MiddleLeft;
    metrics.Text="Contornos: —";metrics.Dock=DockStyle.Fill;metrics.ForeColor=Muted;metrics.TextAlign=ContentAlignment.MiddleLeft;
    left.Controls.Add(fileLabel,0,0);left.Controls.Add(canvas,0,1);left.Controls.Add(metrics,0,2);
-   sidebar.Dock=DockStyle.Fill;sidebar.AutoScroll=true;sidebar.FlowDirection=FlowDirection.TopDown;sidebar.WrapContents=false;sidebar.Padding=new Padding(14,4,14,12);sidebar.BackColor=Color.FromArgb(247,249,251);
-   Section("Conexión del plotter");
+   var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(7,4)};
+   sidebar=AddTab(tabs,"Conexión");
    Combo(ports);Field("Dispositivo detectado",ports);ButtonStyle(refresh,"Buscar dispositivos",false);sidebar.Controls.Add(refresh);ButtonStyle(probe,"Comprobar acceso (sin corte)",false);probe.Width=295;sidebar.Controls.Add(probe);
    Combo(baud);baud.Items.AddRange(new object[]{"2400","4800","9600","19200","38400","57600","115200"});baud.SelectedItem="9600";Field("Baudios (8N1)",baud);
    Combo(flow);flow.Items.AddRange(new object[]{"Sin control","XON/XOFF","RTS/CTS","RTS/CTS + XON/XOFF"});flow.SelectedIndex=0;Field("Control de flujo",flow);
-   Section("Material y diseño");
+   Combo(protocol);protocol.Items.AddRange(new object[]{"HP-GL básico","HP-GL inicializado (IN/SP1)","DMPL experimental (USB)"});protocol.SelectedIndex=1;Field("Protocolo de corte",protocol);
+   sidebar=AddTab(tabs,"Material");
    Field("Ancho del diseño (mm)",width);Field("Ancho útil (mm)",materialW);Field("Longitud útil (mm)",materialH);Field("Margen / origen (mm)",margin);sidebar.Controls.Add(mirror);sidebar.Controls.Add(invert);
    Field("Unidades por mm · X",unitX);Field("Unidades por mm · Y",unitY);
-   sidebar.Controls.Add(confirmed);sidebar.Controls.Add(large);
-   ButtonStyle(send,"Enviar al plotter",true);send.Width=295;sidebar.Controls.Add(send);ButtonStyle(cancel,"Cancelar envío local",false);cancel.Width=295;sidebar.Controls.Add(cancel);
-   progress.Width=295;progress.Height=14;sidebar.Controls.Add(progress);
+   sidebar.Controls.Add(large);
+   sidebar=AddTab(tabs,"CDR");
    Section("Conversión CDR");
-   converterLabel.AutoSize=false;converterLabel.Size=new Size(296,42);converterLabel.ForeColor=Muted;converterLabel.Text="";sidebar.Controls.Add(converterLabel);ButtonStyle(convert,"Controladores y diagnóstico",false);sidebar.Controls.Add(convert);
-   body.Controls.Add(left,0,0);body.Controls.Add(sidebar,1,0);
-   status.Dock=DockStyle.Bottom;status.Height=34;status.Padding=new Padding(16,5,8,4);status.BackColor=Dark;status.ForeColor=Color.White;status.Text="Simulación — ningún comando enviado.";
-   Controls.Add(body);Controls.Add(toolbar);Controls.Add(top);Controls.Add(status);
+   converterLabel.AutoSize=false;converterLabel.Size=new Size(310,55);converterLabel.ForeColor=Muted;sidebar.Controls.Add(converterLabel);
+   var help=new Label{AutoSize=false,Size=new Size(310,105),Text="Formatos: CDR y SVG vectorial.\nUse Abrir CDR / SVG en la barra superior.\nCompruebe los contornos y las medidas antes de cortar. No requiere Inkscape.",ForeColor=Muted};sidebar.Controls.Add(help);
+   ButtonStyle(verifyCdr,"Verificar motor CDR",false);sidebar.Controls.Add(verifyCdr);ButtonStyle(convert,"Controladores y diagnóstico",false);sidebar.Controls.Add(convert);
+   var logPage=new TabPage("Registro");tabs.TabPages.Add(logPage);
+   var logLayout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(6)};
+   logLayout.RowStyles.Add(new RowStyle(SizeType.Absolute,43));logLayout.RowStyles.Add(new RowStyle(SizeType.Percent,100));ButtonStyle(copyLog,"Copiar registro",false);copyLog.Click+=(s,e)=>{if(log.TextLength>0)try{Clipboard.SetText(log.Text);}catch(Exception ex){MessageBox.Show(ex.Message);}};
+   log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Both;log.WordWrap=false;log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",9);logLayout.Controls.Add(copyLog,0,0);logLayout.Controls.Add(log,0,1);logPage.Controls.Add(logLayout);
+   body.Controls.Add(left,0,0);body.Controls.Add(tabs,1,0);
+   var footer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(14,3,14,3),BackColor=Color.FromArgb(242,246,248)};
+   footer.RowStyles.Add(new RowStyle(SizeType.Absolute,40));footer.RowStyles.Add(new RowStyle(SizeType.Absolute,23));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+   var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};confirmed.Text="Confirmé origen, escala y dispositivo";confirmed.Margin=new Padding(2,10,10,0);ButtonStyle(send,"Enviar al plotter",true);ButtonStyle(cancel,"Cancelar envío",false);actions.Controls.AddRange(new Control[]{confirmed,send,cancel});
+   progress.Width=100;progress.Height=16;progress.Margin=new Padding(10,12,0,0);actions.Controls.Add(progress);footer.Controls.Add(actions,0,0);
+   lastResult.Dock=DockStyle.Fill;lastResult.ForeColor=Muted;lastResult.AutoEllipsis=true;lastResult.Text="Último envío: ninguno.";footer.Controls.Add(lastResult,0,1);
+   status.Dock=DockStyle.Fill;status.Padding=new Padding(5,1,5,0);status.ForeColor=Dark;status.AutoEllipsis=true;status.Text="Simulación — ningún comando enviado.";footer.Controls.Add(status,0,2);
+   var layout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=1};layout.RowStyles.Add(new RowStyle(SizeType.Absolute,70));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,52));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,101));layout.Controls.Add(top,0,0);layout.Controls.Add(toolbar,0,1);layout.Controls.Add(body,0,2);layout.Controls.Add(footer,0,3);Controls.Add(layout);
    import.Click+=async (s,e)=>await ImportFile();
    sample.Click+=(s,e)=>LoadSample();
    export.Click+=(s,e)=>Export();
    proof.Click+=(s,e)=>PrintProof();
-   convert.Click+=(s,e)=>ChooseConverter();
+   convert.Click+=(s,e)=>ChooseConverter();verifyCdr.Click+=async(s,e)=>{busy=true;Buttons();try{await Task.Run(()=>Converter.EnsureRuntime());UpdateConverter();status.Text="Archivos del motor CDR verificados. La conversión depende del diseño.";Record(status.Text);}catch(Exception ex){converterLabel.Text="Motor CDR: error al preparar archivos.";status.Text=ex.Message;Record(status.Text);}finally{busy=false;Buttons();}};
    refresh.Click+=(s,e)=>RefreshPorts(); probe.Click+=async(s,e)=>await Probe();
    send.Click+=async(s,e)=>await Send();
    cancel.Click+=(s,e)=>{if(sending!=null){sending.Cancel();status.Text="Cancelando envío local; el buffer del plotter puede seguir ejecutándose.";cancel.Enabled=false;}};
    foreach(var n in new[]{width,materialW,materialH,margin,unitX,unitY})n.ValueChanged+=(s,e)=>{if(!changing){confirmed.Checked=false;UpdateJob();}};
    mirror.CheckedChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};invert.CheckedChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};
    ports.SelectedIndexChanged+=(s,e)=>{if(!refreshing)InvalidateProbe();};baud.SelectedIndexChanged+=(s,e)=>InvalidateProbe();flow.SelectedIndexChanged+=(s,e)=>InvalidateProbe();
-   confirmed.CheckedChanged+=(s,e)=>Buttons();large.CheckedChanged+=(s,e)=>Buttons();
+   confirmed.CheckedChanged+=(s,e)=>Buttons();large.CheckedChanged+=(s,e)=>Buttons();protocol.SelectedIndexChanged+=(s,e)=>{if(protocol.SelectedIndex==2){unitX.Value=39.370m;unitY.Value=39.370m;}else{unitX.Value=40;unitY.Value=40;}confirmed.Checked=false;UpdateJob();};
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("Espere a que termine la importación o cancele el envío local. La máquina puede conservar datos en su buffer.");}};
    RefreshPorts();UpdateConverter();Buttons();detectionTimer.Interval=3500;detectionTimer.Tick+=(s,e)=>{if(!busy&&!ports.DroppedDown)RefreshPorts();};detectionTimer.Start();FormClosed+=(s,e)=>detectionTimer.Dispose();
   }
+  FlowLayoutPanel AddTab(TabControl tabs,string name){var page=new TabPage(name);var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(8),BackColor=Color.FromArgb(247,249,251)};page.Controls.Add(panel);tabs.TabPages.Add(page);return panel;}
+  void Record(string message){log.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+message+Environment.NewLine);if(log.TextLength>100000)log.Text=log.Text.Substring(log.TextLength-75000);log.SelectionStart=log.TextLength;log.ScrollToCaret();}
   static NumericUpDown Number(decimal v,decimal min,decimal max,int precision){return new NumericUpDown{Minimum=min,Maximum=max,DecimalPlaces=precision,Value=v,Width=294,Increment=precision==3?0.1m:1m,ThousandsSeparator=false};}
   void Combo(ComboBox box){box.DropDownStyle=ComboBoxStyle.DropDownList;box.Width=294;}
   void Section(string caption){var label=new Label{Text=caption,AutoSize=false,Size=new Size(296,35),Font=new Font("Segoe UI",12,FontStyle.Bold),TextAlign=ContentAlignment.BottomLeft,ForeColor=Dark};sidebar.Controls.Add(label);}
@@ -129,11 +142,11 @@ namespace CutStudio {
    int rate=int.Parse(baud.Text);Handshake hs=new[]{Handshake.None,Handshake.XOnXOff,Handshake.RequestToSend,Handshake.RequestToSendXOnXOff}[flow.SelectedIndex];
    InvalidateProbe();busy=true;Buttons();status.Text="Comprobando acceso al dispositivo, sin enviar comandos...";
    try{await Task.Run(()=>{if(!PlotterDiscovery.Scan().Items.Any(x=>x.Key==e.Key))throw new IOException("El dispositivo se desconectó.");if(e.Usb)UsbPlotter.Probe(e);else Device.Probe(e.Path,rate,hs);});
-    probedKey=e.Key;status.Text="Acceso abierto y cerrado. No confirma que el equipo acepte HP-GL.";
-   }catch(Exception ex){status.Text="Acceso fallido: "+ex.Message;MessageBox.Show(ex.Message,"No se pudo abrir el dispositivo",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+    probedKey=e.Key;status.Text="Acceso abierto y cerrado. No confirma el protocolo.";Record("Acceso sin comandos: "+e.Name);
+   }catch(Exception ex){status.Text="Acceso fallido: "+ex.Message;Record(status.Text);MessageBox.Show(ex.Message,"No se pudo abrir el dispositivo",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
    finally{busy=false;RefreshPorts();}
   }
-  void UpdateConverter(){converterLabel.Text="Motor CDR local · libcdr 0.1.11. Sin Inkscape.";}
+  void UpdateConverter(){converterLabel.Text=File.Exists(Converter.FindConverter())?"Motor CDR local: archivos disponibles.\nlibcdr 0.1.11 · sin Inkscape.":"Motor CDR incluido. Pulse Verificar motor CDR para preparar los archivos.";}
   void ChooseConverter(){try{Converter.EnsureRuntime();System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{FileName=System.IO.Path.Combine(Converter.RuntimeFolder,"drivers"),UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}
   async Task ImportFile(){
    using(var dlg=new OpenFileDialog{Filter="CorelDRAW y SVG|*.cdr;*.svg|CorelDRAW|*.cdr|SVG|*.svg",Title="Abrir diseño vectorial"}) {
@@ -152,19 +165,19 @@ namespace CutStudio {
   void LoadDrawing(Drawing d,string name){drawing=d;fileLabel.Text=name;changing=true;double w=d.Bounds.Width>0?d.Bounds.Width:d.Bounds.Height;width.Value=Math.Max(width.Minimum,Math.Min(width.Maximum,(decimal)w));changing=false;confirmed.Checked=false;UpdateJob();}
   void UpdateJob(){
    job=null;canvas.MaterialW=(double)materialW.Value;canvas.MaterialH=(double)materialH.Value;
-   if(drawing!=null)try{job=Job.Build(drawing,(double)width.Value,(double)materialW.Value,(double)materialH.Value,(double)margin.Value,(double)unitX.Value,(double)unitY.Value,mirror.Checked,invert.Checked);
+   if(drawing!=null)try{job=Job.Build(drawing,(double)width.Value,(double)materialW.Value,(double)materialH.Value,(double)margin.Value,(double)unitX.Value,(double)unitY.Value,mirror.Checked,invert.Checked,protocol.SelectedIndex);
     metrics.Text=string.Format("Tamaño: {0:0.00} × {1:0.00} mm   |   {2} contornos   |   {3:0.0} mm de corte   |   {4} bytes",job.Width,job.Height,job.Paths.Count,job.Length,job.Bytes);status.Text="Vista previa lista. No se envió ningún comando.";
    }catch(Exception ex){metrics.Text="Trabajo inválido: "+ex.Message;status.Text="Envío bloqueado.";}
    canvas.Current=job;canvas.Invalidate();Buttons();
   }
   void Buttons(){
-   var endpoint=Selected;import.Enabled=sample.Enabled=convert.Enabled=refresh.Enabled=!busy;export.Enabled=proof.Enabled=!busy&&job!=null;probe.Enabled=!busy&&!scanFailed&&endpoint!=null;
-   send.Enabled=!busy&&!scanFailed&&job!=null&&endpoint!=null&&probedKey==endpoint.Key&&confirmed.Checked&&(job.Bytes<=2048||(!endpoint.Usb&&large.Checked));
+   var endpoint=Selected;import.Enabled=sample.Enabled=convert.Enabled=verifyCdr.Enabled=refresh.Enabled=!busy;export.Enabled=proof.Enabled=!busy&&job!=null;probe.Enabled=!busy&&!scanFailed&&endpoint!=null;
+   send.Enabled=!busy&&!scanFailed&&job!=null&&endpoint!=null&&probedKey==endpoint.Key&&confirmed.Checked&&(protocol.SelectedIndex!=2||endpoint.Usb)&&(job.Bytes<=2048||(!endpoint.Usb&&large.Checked));
    cancel.Enabled=sending!=null&&!sending.IsCancellationRequested;
-   foreach(Control c in new Control[]{width,materialW,materialH,margin,unitX,unitY,mirror,invert,ports,baud,flow,confirmed,large})c.Enabled=!busy;
+   foreach(Control c in new Control[]{width,materialW,materialH,margin,unitX,unitY,mirror,invert,ports,baud,flow,protocol,confirmed,large})c.Enabled=!busy;
    baud.Enabled=flow.Enabled=!busy&&endpoint!=null&&!endpoint.Usb;large.Enabled=!busy&&endpoint!=null&&!endpoint.Usb;confirmed.Enabled=!busy&&endpoint!=null&&probedKey==endpoint.Key;
   }
-  void Export(){if(job==null)return;using(var dlg=new SaveFileDialog{Filter="HP-GL / PLT|*.plt",FileName="corte.plt"})if(dlg.ShowDialog()==DialogResult.OK)try{File.WriteAllText(dlg.FileName,job.Commands,System.Text.Encoding.ASCII);status.Text="PLT exportado; no enviado al plotter.";}catch(Exception ex){MessageBox.Show(ex.Message);}}
+  void Export(){if(job==null)return;using(var dlg=new SaveFileDialog{Filter="Comandos de plotter / PLT|*.plt",FileName="corte.plt"})if(dlg.ShowDialog()==DialogResult.OK)try{File.WriteAllText(dlg.FileName,job.Commands,System.Text.Encoding.ASCII);status.Text="PLT exportado; no enviado al plotter.";}catch(Exception ex){MessageBox.Show(ex.Message);}}
   void PrintProof(){
    if(job==null)return;
    using(var doc=new PrintDocument())using(var dlg=new PrintDialog{Document=doc,UseEXDialog=true}){
@@ -174,14 +187,14 @@ namespace CutStudio {
    }
   }
   async Task Send(){
-   RefreshPorts();var endpoint=Selected;if(job==null||busy||scanFailed||!confirmed.Checked||endpoint==null||probedKey!=endpoint.Key||(job.Bytes>2048&&(endpoint.Usb||!large.Checked)))return;
-   var answer=MessageBox.Show("Se moverá físicamente el plotter.\n\nCompruebe que usa portabolígrafo o que la cuchilla está retirada durante la calibración; material sujeto, origen configurado, velocidad y presión desde el panel, sin personas ni objetos en la trayectoria.\n\nCancelar el envío NO garantiza detener la máquina. Tenga disponible el control físico.\n\n¿Enviar este trabajo de "+job.Bytes+" bytes a "+ports.Text+"?","Confirmar movimiento",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+   RefreshPorts();var endpoint=Selected;if(job==null||busy||scanFailed||!confirmed.Checked||endpoint==null||probedKey!=endpoint.Key||(protocol.SelectedIndex==2&&!endpoint.Usb)||(job.Bytes>2048&&(endpoint.Usb||!large.Checked)))return;
+   var answer=MessageBox.Show("Se moverá físicamente el plotter.\n\nCompruebe que usa portabolígrafo o que la cuchilla está retirada durante la calibración; material sujeto, origen configurado, velocidad y presión desde el panel, sin personas ni objetos en la trayectoria.\n\nCancelar el envío NO garantiza detener la máquina. Tenga disponible el control físico.\n\nProtocolo: "+protocol.Text+". La inicialización puede cambiar el origen o los ajustes del equipo.\n\n¿Enviar este trabajo de "+job.Bytes+" bytes a "+ports.Text+"?","Confirmar movimiento",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
    if(answer!=DialogResult.Yes)return;
    Job current=job;string port=endpoint.Path;int rate=int.Parse(baud.Text);Handshake handshake=new[]{Handshake.None,Handshake.XOnXOff,Handshake.RequestToSend,Handshake.RequestToSendXOnXOff}[flow.SelectedIndex];sending=new CancellationTokenSource();var token=sending.Token;
-   var report=new Progress<int>(v=>progress.Value=Math.Min(100,Math.Max(0,v)));busy=true;progress.Value=0;Buttons();status.Text="Transmitiendo por "+endpoint.Name+"...";
-   try{await Task.Run(()=>{if(!PlotterDiscovery.Scan().Items.Any(x=>x.Key==endpoint.Key))throw new IOException("El dispositivo se desconectó.");Action<int> update=v=>((IProgress<int>)report).Report(v);if(endpoint.Usb)UsbPlotter.Send(endpoint,current,token,update);else Device.Send(port,rate,handshake,current,token,update);});status.Text="Datos transmitidos. Verifique finalización física en el plotter.";}
-   catch(OperationCanceledException){probedKey="";ConnectionStatus();status.Text="Envío cancelado localmente; inspeccione la máquina y su buffer.";}
-   catch(Exception ex){status.Text="Transmisión fallida; pueden quedar comandos en el dispositivo.";probedKey="";ConnectionStatus();MessageBox.Show(ex.Message,"Error de comunicación",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+   var report=new Progress<int>(v=>progress.Value=Math.Min(100,Math.Max(0,v)));busy=true;progress.Value=0;Buttons();status.Text="Transmitiendo por "+endpoint.Name+"...";lastResult.Text="Último envío: en curso.";lastResult.ForeColor=Muted;Record("Envío "+protocol.Text+" / "+endpoint.Name+" / "+current.Bytes+" bytes");Record("Comandos (máx. 2048 caracteres): "+current.Commands.Substring(0,Math.Min(2048,current.Commands.Length)).Replace("\r","\\r").Replace("\n","\\n"));
+   try{await Task.Run(()=>{if(!PlotterDiscovery.Scan().Items.Any(x=>x.Key==endpoint.Key))throw new IOException("El dispositivo se desconectó.");Action<int> update=v=>((IProgress<int>)report).Report(v);if(endpoint.Usb)UsbPlotter.Send(endpoint,current,token,update);else Device.Send(port,rate,handshake,current,token,update);});status.Text="Windows finalizó la escritura; verifique el movimiento físico.";lastResult.Text="Último envío: "+current.Bytes+" bytes aceptados por Windows. Corte NO confirmado.";lastResult.ForeColor=Color.DarkGoldenrod;Record(lastResult.Text);}
+   catch(OperationCanceledException){probedKey="";ConnectionStatus();status.Text="Envío cancelado localmente; inspeccione la máquina y su buffer.";lastResult.Text="Último envío: cancelación local; movimiento desconocido.";Record(lastResult.Text);}
+   catch(Exception ex){status.Text="Transmisión fallida; pueden quedar comandos en el dispositivo.";lastResult.Text="Último envío: error — "+ex.Message;lastResult.ForeColor=Color.Firebrick;Record(lastResult.Text);probedKey="";ConnectionStatus();MessageBox.Show(ex.Message,"Error de comunicación",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
    finally{sending.Dispose();sending=null;busy=false;confirmed.Checked=false;Buttons();}
   }
  }
