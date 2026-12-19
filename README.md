@@ -2,6 +2,12 @@
 
 Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
 
+## Versión 0.3.0 — piloto experimental USB STM32
+
+[Descargar instalador v0.3.0 piloto](https://github.com/cenavia/cutstudio-eh721/releases/tag/v0.3.0-pilot.1) · [Guía de prueba USB](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.3-usb/docs/Piloto-USB-v0.3.md).
+
+Detecta USBPRINT del perfil `0483:5750`, filtra Bluetooth y comprueba acceso sin enviar comandos. Conserva COM y conversión CDR/SVG. Compilación y autoprueba Windows sin hardware aprobadas; la compatibilidad de escritura y corte físicos sigue pendiente. Se instala aparte de v0.2 y no sustituye controladores.
+
 ## Versión 0.2.0 — piloto
 
 - Importación CDR con libcdr 0.1.11 y librevenge integrados; SVG nativo.
