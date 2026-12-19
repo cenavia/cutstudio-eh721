@@ -1,0 +1,11 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>EH721 · Controladores USB</title>
+<style>body{font:16px system-ui;max-width:800px;margin:40px auto;padding:0 20px;color:#182936}h1{color:#087e60}li{margin:12px 0}a{color:#0565a0}code{background:#eef4f3;padding:3px}</style>
+<h1>Controladores USB / serie para EH721</h1>
+<p>El modelo EH721 no confirma el chip USB. Ejecuta primero Diagnostico_USB.cmd y comprueba VID/PID. Si ya aparece COM y su estado es correcto, no instales otro driver.</p>
+<ul><li><code>VID_1A86</code> WCH CH340/CH341: <a href="https://www.wch-ic.com/downloads/ch341ser_exe.html">Driver oficial CH341SER.EXE</a></li>
+<li><code>VID_0403</code> FTDI: <a href="https://ftdichip.com/drivers/vcp-drivers/">Driver VCP oficial</a></li>
+<li><code>VID_10C4</code> Silicon Labs: <a href="https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads">CP210x Universal Windows Driver</a></li>
+<li><code>VID_067B</code> Prolific: <a href="https://www.prolific.com.tw/en/products/smart-i-o-solution-en/usb-1-1-to-uart-serial-printer/">PL2303: paquetes oficiales</a></li>
+<li>USB CDC: <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/usb-driver-installation-based-on-compatible-ids">Usbser.sys de Windows</a> (no requiere descarga en dispositivos compatibles).</li></ul>
+<p>Los VID son orientativos; verifica PID, generación, arquitectura y soporte Windows 10/11. Descarga únicamente desde el fabricante, verifica firma digital en Propiedades y no desactives la verificación de firmas. Con RS232 y adaptador USB-serie corresponde el driver del adaptador. Ninguno de estos drivers se instala automáticamente.</p>
+<p>La aplicación no necesita un driver de impresora genérico: utiliza HP-GL vía puerto COM.</p></html>

@@ -1,0 +1,40 @@
+# CutStudio EH721
+
+Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
+
+## Versión 0.2.0 — piloto
+
+- Importación CDR con libcdr 0.1.11 y librevenge integrados; SVG nativo.
+- Vista previa vectorial, dimensiones, espejo, márgenes y calibración X/Y.
+- Exportación PLT/HP-GL y transmisión serial con confirmación manual.
+- Instalador EXE autónomo; diagnóstico USB y enlaces a drivers oficiales.
+
+Descarga el paquete de instalación en **Releases**. Consulta [instalación, configuración y calibración](docs/Instalacion-y-calibracion.md) antes de conectar el plotter.
+
+## Estructura
+
+- `src/CutStudio/`: código C#, proyecto y recurso de conversión nativo (incluye licencias y manifiestos).
+- `drivers/`: diagnóstico USB y selección de controladores oficiales.
+- `examples/`: muestras SVG para calibración sin cuchilla.
+- `docs/`: documentación y SHA-256 del instalador.
+
+## Compilar desde código fuente
+
+Requiere SDK .NET 10 solamente para desarrollo:
+
+```powershell
+dotnet restore src/CutStudio/CutStudio.csproj
+dotnet publish src/CutStudio/CutStudio.csproj -c Release -r win-x64 --self-contained true -o publish
+```
+
+Renombra `publish/CutStudio.exe` a `CutStudio_Setup.exe` para ejecutar su modo instalador. El ejecutable publicado es autónomo y no requiere SDK.
+
+## Estado y seguridad física
+
+Compilación Windows x64 realizada desde Linux; dependencias nativas verificadas contra hashes de sus paquetes. La ejecución en Windows, la importación de archivos CDR del usuario y la comunicación física con el EH721 están pendientes. La unidad USB no está identificada todavía; no instales drivers a ciegas. El instalador no tiene firma Authenticode.
+
+Prueba primero con portabolígrafos o cuchilla retirada. Los valores de conexión son hipótesis, no datos confirmados del dispositivo. Cancelar transmisión no garantiza detener el movimiento físico. El programa no incluye registro óptico, DMPL ni compensación de cuchilla.
+
+## Licencias
+
+El código original se publica en repositorio privado sin asignar licencia open source por defecto. Los componentes de terceros conservan sus licencias; consulta [THIRD_PARTY](src/CutStudio/THIRD_PARTY.md) y los avisos contenidos en `runtime.zip` antes de redistribuir el producto.

@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+publish/
+dist/
+.vs/
+*.user
+*.suo
+*.exe
+*.pdb
+EH721_Diagnostico_USB.txt
+.env
