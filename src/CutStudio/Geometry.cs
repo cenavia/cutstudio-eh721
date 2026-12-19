@@ -132,7 +132,7 @@ namespace CutStudio {
  public sealed class Job {
   public readonly List<List<Point>> Paths=new List<List<Point>>();
   public string Commands; public double Width,Height,Length; public int Bytes {get{return Encoding.ASCII.GetByteCount(Commands);}}
-  public static Job Build(Drawing d,double width,double materialW,double materialH,double offset,double unitsX,double unitsY,bool mirror,bool invertY) {
+  public static Job Build(Drawing d,double width,double materialW,double materialH,double offset,double unitsX,double unitsY,bool mirror,bool invertY,int protocol=0) {
    var b=d.Bounds;if(b.IsEmpty)throw new ArgumentException("Sin geometría.");
    double original=Math.Max(b.Width,b.Height);if(original<=0)throw new ArgumentException("Geometría vacía.");
    double scale=b.Width>0?width/b.Width:width/original;
@@ -144,12 +144,14 @@ namespace CutStudio {
    }
    // Los interiores pequeños se procesan antes de los exteriores grandes; no reorienta los contornos.
    j.Paths.Sort((a,c)=>Area(a).CompareTo(Area(c)));
-   var sb=new StringBuilder("PA;PU;");
+   if(protocol<0||protocol>2)throw new ArgumentException("Protocolo inválido.");
+   var sb=new StringBuilder(protocol==1?"IN;SP1;PA;PU;":protocol==2?";:H A EC1\n":"PA;PU;");
    foreach(var p in j.Paths){
-    sb.Append("PU").Append(Coordinate(p[0],unitsX,unitsY)).Append(";"); string prev=Coordinate(p[0],unitsX,unitsY);
-    for(int i=1;i<p.Count;i++){j.Length+=(p[i]-p[i-1]).Length;string current=Coordinate(p[i],unitsX,unitsY);if(current!=prev)sb.Append("PD").Append(current).Append(";");prev=current;}
-    sb.Append("PU;");
+    string prev=Coordinate(p[0],unitsX,unitsY);sb.Append(protocol==2?"U ":"PU").Append(prev).Append(protocol==2?"\n":";");
+    for(int i=1;i<p.Count;i++){j.Length+=(p[i]-p[i-1]).Length;string current=Coordinate(p[i],unitsX,unitsY);if(current!=prev)sb.Append(protocol==2?"D ":"PD").Append(current).Append(protocol==2?"\n":";");prev=current;}
+    if(protocol==2)sb.Append("U ").Append(prev).Append("\n");else sb.Append("PU;");
    }
+   if(protocol==2)sb.Append("P0 @\n");
    j.Commands=sb.ToString();if(j.Bytes>500000)throw new ArgumentException("Trabajo excede 500 KB. Simplifique o divida el diseño.");return j;
   }
   static double Area(List<Point> p){double a=0;for(int i=1;i<p.Count;i++)a+=p[i-1].X*p[i].Y-p[i].X*p[i-1].Y;return Math.Abs(a);}
