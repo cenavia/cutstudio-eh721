@@ -1,0 +1,48 @@
+name: Windows USB pilot
+on:
+  push:
+    branches: ['pilot/v0.3-usb']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish autonomous Windows executable
+        shell: pwsh
+        run: |
+          dotnet publish src/CutStudio/CutStudio.csproj -c Release -r win-x64 --self-contained true -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Headless smoke test (no plotter commands)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD/publish/CutStudio.exe" -ArgumentList '--ci-self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Smoke test failed: $($p.ExitCode)" }
+      - name: Prepare installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item publish/CutStudio.exe dist/CutStudio_Setup_v0.3.0.exe
+          Copy-Item docs/Piloto-USB-v0.3.md dist/
+          $hash=(Get-FileHash dist/CutStudio_Setup_v0.3.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  CutStudio_Setup_v0.3.0.exe" | Set-Content dist/SHA256.txt
+          Compress-Archive -Path dist/* -DestinationPath CutStudio_EH721_v0.3.0_USB_Piloto.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CutStudio-EH721-v0.3.0-Windows-USB
+          path: CutStudio_EH721_v0.3.0_USB_Piloto.zip
+      - name: Publish pilot prerelease
+        if: github.ref == 'refs/heads/pilot/v0.3-usb'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v0.3.0-pilot.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag CutStudio_EH721_v0.3.0_USB_Piloto.zip --target $env:GITHUB_SHA --prerelease --title "CutStudio v0.3.0 USB piloto ($env:GITHUB_RUN_NUMBER)" --notes "Compilado y autoprueba Windows sin hardware. Soporte USBPRINT STM32 0483:5750 experimental, COM conservado. EXE no firmado. Corte y protocolo físico pendientes de validación. Consultar guía incluida."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
