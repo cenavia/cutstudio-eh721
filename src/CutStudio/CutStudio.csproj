@@ -7,7 +7,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>CutStudio</RootNamespace>
     <AssemblyName>CutStudio</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <PublishSingleFile>true</PublishSingleFile>
