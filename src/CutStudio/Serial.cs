@@ -4,6 +4,11 @@ using System.Text;
 using System.Threading;
 namespace CutStudio {
  public static class Device {
+  public static void Probe(string port,int baud,Handshake flow){
+   using(var serial=new SerialPort(port,baud,Parity.None,8,StopBits.One)){
+    serial.Handshake=flow;serial.DtrEnable=false;if(flow!=Handshake.RequestToSend&&flow!=Handshake.RequestToSendXOnXOff)serial.RtsEnable=false;serial.Open();
+   }
+  }
   public static void Send(string port,int baud,Handshake flow,Job job,CancellationToken cancellation,Action<int> progress) {
    if(Array.IndexOf(SerialPort.GetPortNames(),port)<0)throw new ArgumentException("Puerto no disponible. Actualice la lista.");
    using(var serial=new SerialPort(port,baud,Parity.None,8,StopBits.One)){
