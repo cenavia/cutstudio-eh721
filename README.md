@@ -11,6 +11,8 @@ Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar 
 
 Descarga el paquete de instalación en **Releases**. Consulta [instalación, configuración y calibración](docs/Instalacion-y-calibracion.md) antes de conectar el plotter.
 
+Si Windows no detecta el plotter o aparece `The write timed out`, sigue la [guía de diagnóstico USB y primera prueba de corte](docs/Diagnostico-USB-y-prueba-de-corte.md).
+
 ## Estructura
 
 - `src/CutStudio/`: código C#, proyecto y recurso de conversión nativo (incluye licencias y manifiestos).
