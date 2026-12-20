@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="450mm" height="254mm" viewBox="0 0 450 254">
+  <title>Molde bifold masculino - 8 piezas - escala 1:1</title>
+  <desc>Contornos de corte exclusivamente. Cada unidad del viewBox es un milímetro. Ancho total 450 mm, altura 254 mm.</desc>
+  <g fill="none" stroke="#000000" stroke-width="0.15" stroke-linejoin="round">
+    <path id="A-exterior" d="M6 0 H218 L224 6 V92 L218 98 H6 L0 92 V6 Z"/>
+    <path id="B-interior" d="M238 0 H446 L450 4 V86 L446 90 H238 L234 86 V4 Z"/>
+    <path id="C-base-izq" d="M0 108 H100 V186 L96 190 H4 L0 186 Z"/>
+    <path id="C-base-der" d="M110 108 H210 V186 L206 190 H114 L110 186 Z"/>
+    <path id="D-bolsillo-alto-izq" d="M220 108 H320 V171 L316 175 H224 L220 171 Z"/>
+    <path id="D-bolsillo-alto-der" d="M330 108 H430 V171 L426 175 H334 L330 171 Z"/>
+    <path id="E-bolsillo-bajo-izq" d="M0 200 H100 V250 L96 254 H4 L0 250 Z"/>
+    <path id="E-bolsillo-bajo-der" d="M110 200 H210 V250 L206 254 H114 L110 250 Z"/>
+  </g>
+</svg>
