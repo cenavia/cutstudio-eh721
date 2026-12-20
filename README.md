@@ -2,6 +2,12 @@
 
 Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por USB directo o puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
 
+## Versión 0.7.0 — corrección del molde Modelo11
+
+[Descargar instalador v0.7.0](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.7.0-pilot.6/CutStudio_EH721_v0.7.0_USB_Piloto.zip) · [Guía](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.7-hpgl/docs/CutStudio-v0.7-HPGL.md) · [Resultados de regresión](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.7.0-pilot.6/regression-result.txt).
+
+Compacta trabajos HP-GL superiores al límite USB de 2048 bytes sin modificar las coordenadas. Modelo11_Corte.svg pasó de 2084 a 1836 bytes, con tres contornos y 364 × 460 mm; secuencia equivalente y botón habilitado con USB simulado. Mantiene límite USB y detección automática. Falta validar físicamente comandos compactos con este firmware. Instalación separada.
+
 ## Versión 0.6.0 — conexión USB automática
 
 [Descargar instalador v0.6.0](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.6.0-pilot.5/CutStudio_EH721_v0.6.0_USB_Piloto.zip) · [Guía paso a paso](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.6-autoconnect/docs/CutStudio-v0.6-Conexion.md).
