@@ -2,6 +2,12 @@
 
 Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
 
+## Versión 0.5.0 — interfaz renovada
+
+[Descargar instalador v0.5.0](https://github.com/cenavia/cutstudio-eh721/releases/tag/v0.5.0-pilot.4) · [Vista previa ejecutada en Windows](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.5.0-pilot.4/layout-preview.png).
+
+Nuevo icono propio de CutStudio, alineación de paneles, campos compactos y controles de corte fijos. Validaciones automatizadas de compilación, geometría y visibilidad en dos tamaños de ventana aprobadas. Motor de corte v0.4 conservado. La versión nueva requiere comprobación física; se instala aparte de v0.4.
+
 ## Versión 0.4.0 — piloto de interfaz y protocolo
 
 [Descargar v0.4.0 piloto](https://github.com/cenavia/cutstudio-eh721/releases/tag/v0.4.0-pilot.2) · [Guía de prueba](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.4-ui/docs/Piloto-v0.4-Interfaz-y-protocolo.md).
