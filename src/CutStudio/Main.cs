@@ -12,11 +12,11 @@ using System.Windows.Forms;
 using P=System.Windows.Point;
 namespace CutStudio {
  static class Program {
-  [STAThread] static void Main(string[] args){if(args.Contains("--ci-self-test")){try{Installer.SelfTest();PlotterDiscovery.Scan();Environment.ExitCode=0;}catch(Exception ex){Console.Error.WriteLine(ex);Environment.ExitCode=1;}return;}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);try{if(Installer.Handle(args))return;Application.Run(new MainForm());}catch(Exception e){MessageBox.Show(e.Message,"CutStudio",MessageBoxButtons.OK,MessageBoxIcon.Error);}}
+  [STAThread] static void Main(string[] args){if(args.Contains("--ci-self-test")){try{Installer.SelfTest();PlotterDiscovery.Scan();Environment.ExitCode=0;}catch(Exception ex){Console.Error.WriteLine(ex);Environment.ExitCode=1;}return;}Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Contains("--ci-layout-test")){try{using var form=new MainForm(false);form.VerifyLayout();Environment.ExitCode=0;}catch(Exception ex){Console.Error.WriteLine(ex);try{File.WriteAllText("layout-error.txt",ex.ToString());}catch{}Environment.ExitCode=1;}return;}try{if(Installer.Handle(args))return;Application.Run(new MainForm());}catch(Exception e){MessageBox.Show(e.Message,"CutStudio",MessageBoxButtons.OK,MessageBoxIcon.Error);}}
  }
  sealed class Canvas:Panel {
   public Job Current; public double MaterialW=630,MaterialH=500;
-  public Canvas(){DoubleBuffered=true;BackColor=Color.FromArgb(232,237,241);Dock=DockStyle.Fill;AccessibleName="Vista previa del corte";}
+  public Canvas(){DoubleBuffered=true;BackColor=Color.FromArgb(225,234,234);Dock=DockStyle.Fill;AccessibleName="Vista previa del corte";}
   protected override void OnPaint(PaintEventArgs e){
    base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
    float availW=Math.Max(1,Width-65),availH=Math.Max(1,Height-65);float scale=(float)Math.Min(availW/MaterialW,availH/MaterialH);
@@ -38,7 +38,7 @@ namespace CutStudio {
   }
  }
  sealed class MainForm:Form {
-  readonly Color Dark=Color.FromArgb(23,35,48), Accent=Color.FromArgb(6,119,98), Muted=Color.FromArgb(86,103,118);
+  readonly Color Dark=Color.FromArgb(19,45,55), Accent=Color.FromArgb(8,126,112), Muted=Color.FromArgb(71,91,102);
   readonly Canvas canvas=new Canvas();
   readonly Label title=new Label(),status=new Label(),metrics=new Label(),fileLabel=new Label(),converterLabel=new Label();
   readonly NumericUpDown width=Number(50,0.1m,10000,2),materialW=Number(630,10,630,1),materialH=Number(500,10,10000,1),margin=Number(10,0,100,1),unitX=Number(40,1,200,3),unitY=Number(40,1,200,3);
@@ -47,49 +47,64 @@ namespace CutStudio {
   readonly Button send=new Button(),cancel=new Button(),import=new Button(),sample=new Button(),export=new Button(),proof=new Button(),convert=new Button(),refresh=new Button();
   readonly Label connection=new Label(); readonly Button probe=new Button(); readonly System.Windows.Forms.Timer detectionTimer=new System.Windows.Forms.Timer(); string probedKey=""; bool refreshing, targetSeen, scanFailed; string scanError="";
   PlotterEndpoint Selected=>ports.SelectedItem as PlotterEndpoint;
-  readonly ProgressBar progress=new ProgressBar(); readonly Label lastResult=new Label(); readonly TextBox log=new TextBox(); readonly Button copyLog=new Button(),verifyCdr=new Button(); FlowLayoutPanel sidebar;
+  readonly ProgressBar progress=new ProgressBar(); readonly Label lastResult=new Label(); readonly TextBox log=new TextBox(); readonly Button copyLog=new Button(),verifyCdr=new Button(); TableLayoutPanel sidebar;
   Drawing drawing;Job job;string converter=Converter.FindConverter(); CancellationTokenSource sending;bool busy,changing;
-  public MainForm(){
-   Text="CutStudio | EH721 - v0.4 piloto";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1100,680);MinimumSize=new Size(760,510);WindowState=FormWindowState.Maximized;Font=new Font("Segoe UI",10);BackColor=Color.White;
-   var top=new Panel{Dock=DockStyle.Fill,Height=70,BackColor=Dark,Padding=new Padding(20,11,20,8)};
-   title.Text="CutStudio   /   EH721";title.ForeColor=Color.White;title.Font=new Font("Segoe UI",19,FontStyle.Bold);title.AutoSize=true;title.Location=new Point(20,8);top.Controls.Add(title);
-   var subtitle=new Label{Text="Preparación vectorial y corte · USB piloto",ForeColor=Color.FromArgb(173,193,205),AutoSize=true,Location=new Point(23,48)};top.Controls.Add(subtitle);
-   connection.Dock=DockStyle.Right;connection.Width=410;connection.Padding=new Padding(5,4,4,0);connection.Font=new Font("Segoe UI",10,FontStyle.Bold);connection.ForeColor=Color.White;connection.Text="Buscando plotter...";top.Controls.Add(connection);
-   var toolbar=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=52,Padding=new Padding(14,10,8,5),BackColor=Color.White,WrapContents=false};
-   ButtonStyle(import,"Abrir CDR / SVG",true);ButtonStyle(sample,"Diseño de prueba",false);ButtonStyle(export,"Exportar PLT",false);ButtonStyle(proof,"Imprimir vista (papel)",false);
-   toolbar.Controls.AddRange(new Control[]{import,sample,export,proof});
-   var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1};body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,380));
-   var left=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Padding=new Padding(14,0,8,12)};left.RowStyles.Add(new RowStyle(SizeType.Absolute,42));left.RowStyles.Add(new RowStyle(SizeType.Percent,100));left.RowStyles.Add(new RowStyle(SizeType.Absolute,55));
-   fileLabel.Text="Sin diseño";fileLabel.Dock=DockStyle.Fill;fileLabel.AutoEllipsis=true;fileLabel.Font=new Font("Segoe UI",12,FontStyle.Bold);fileLabel.TextAlign=ContentAlignment.MiddleLeft;
-   metrics.Text="Contornos: —";metrics.Dock=DockStyle.Fill;metrics.ForeColor=Muted;metrics.TextAlign=ContentAlignment.MiddleLeft;
-   left.Controls.Add(fileLabel,0,0);left.Controls.Add(canvas,0,1);left.Controls.Add(metrics,0,2);
-   var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(7,4)};
-   sidebar=AddTab(tabs,"Conexión");
-   Combo(ports);Field("Dispositivo detectado",ports);ButtonStyle(refresh,"Buscar dispositivos",false);sidebar.Controls.Add(refresh);ButtonStyle(probe,"Comprobar acceso (sin corte)",false);probe.Width=295;sidebar.Controls.Add(probe);
-   Combo(baud);baud.Items.AddRange(new object[]{"2400","4800","9600","19200","38400","57600","115200"});baud.SelectedItem="9600";Field("Baudios (8N1)",baud);
-   Combo(flow);flow.Items.AddRange(new object[]{"Sin control","XON/XOFF","RTS/CTS","RTS/CTS + XON/XOFF"});flow.SelectedIndex=0;Field("Control de flujo",flow);
-   Combo(protocol);protocol.Items.AddRange(new object[]{"HP-GL básico","HP-GL inicializado (IN/SP1)","DMPL experimental (USB)"});protocol.SelectedIndex=1;Field("Protocolo de corte",protocol);
-   sidebar=AddTab(tabs,"Material");
-   Field("Ancho del diseño (mm)",width);Field("Ancho útil (mm)",materialW);Field("Longitud útil (mm)",materialH);Field("Margen / origen (mm)",margin);sidebar.Controls.Add(mirror);sidebar.Controls.Add(invert);
-   Field("Unidades por mm · X",unitX);Field("Unidades por mm · Y",unitY);
-   sidebar.Controls.Add(large);
-   sidebar=AddTab(tabs,"CDR");
-   Section("Conversión CDR");
-   converterLabel.AutoSize=false;converterLabel.Size=new Size(310,55);converterLabel.ForeColor=Muted;sidebar.Controls.Add(converterLabel);
-   var help=new Label{AutoSize=false,Size=new Size(310,105),Text="Formatos: CDR y SVG vectorial.\nUse Abrir CDR / SVG en la barra superior.\nCompruebe los contornos y las medidas antes de cortar. No requiere Inkscape.",ForeColor=Muted};sidebar.Controls.Add(help);
-   ButtonStyle(verifyCdr,"Verificar motor CDR",false);sidebar.Controls.Add(verifyCdr);ButtonStyle(convert,"Controladores y diagnóstico",false);sidebar.Controls.Add(convert);
+  readonly TabControl tabs=new TabControl();
+  readonly Color Surface=Color.FromArgb(246,248,249), Border=Color.FromArgb(212,222,225);
+  public MainForm(bool liveDetection=true){
+   Text="CutStudio · EH721";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1120,720);MinimumSize=new Size(800,540);WindowState=FormWindowState.Maximized;
+   Font=new Font("Segoe UI",10);AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;BackColor=Surface;
+   try{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);}catch{}
+   var top=Grid(3,1,Dark);top.Padding=new Padding(16,9,16,9);
+   top.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,54));top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,52));top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,48));
+   var logo=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Margin=new Padding(0,2,9,2),AccessibleName="CutStudio"};
+   if(Icon!=null)logo.Image=Icon.ToBitmap();top.Controls.Add(logo,0,0);
+   var brand=Grid(1,2,Dark);brand.RowStyles.Add(new RowStyle(SizeType.Percent,60));brand.RowStyles.Add(new RowStyle(SizeType.Percent,40));
+   title.Text="CutStudio";title.ForeColor=Color.White;title.Font=new Font("Segoe UI",18,FontStyle.Bold);title.Dock=DockStyle.Fill;title.TextAlign=ContentAlignment.MiddleLeft;title.Margin=Padding.Empty;
+   var subtitle=new Label{Text="EH721 · Preparación y corte",ForeColor=Color.FromArgb(188,210,212),Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Margin=Padding.Empty,AutoEllipsis=true};
+   brand.Controls.Add(title,0,0);brand.Controls.Add(subtitle,0,1);top.Controls.Add(brand,1,0);
+   connection.Dock=DockStyle.Fill;connection.Padding=new Padding(12,2,4,2);connection.Margin=new Padding(5,0,0,0);connection.BackColor=Color.FromArgb(31,51,62);connection.TextAlign=ContentAlignment.MiddleLeft;connection.Font=new Font("Segoe UI",9,FontStyle.Bold);connection.ForeColor=Color.White;connection.Text="Buscando plotter...";top.Controls.Add(connection,2,0);
+   var toolbar=Grid(5,1,Color.White);toolbar.Padding=new Padding(14,7,14,7);
+   toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,162));toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,154));toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,132));toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,174));toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+   ButtonStyle(import,"Abrir CDR / SVG",true);ButtonStyle(sample,"Diseño de prueba",false);ButtonStyle(export,"Exportar PLT",false);ButtonStyle(proof,"Imprimir vista",false);
+   toolbar.Controls.Add(import,0,0);toolbar.Controls.Add(sample,1,0);toolbar.Controls.Add(export,2,0);toolbar.Controls.Add(proof,3,0);
+   var body=Grid(2,1,Surface);body.Padding=new Padding(14,10,14,10);body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,350));
+   var left=Grid(1,3,Color.White);left.Margin=new Padding(0,0,10,0);left.Padding=new Padding(12,6,12,9);
+   left.RowStyles.Add(new RowStyle(SizeType.Absolute,38));left.RowStyles.Add(new RowStyle(SizeType.Percent,100));left.RowStyles.Add(new RowStyle(SizeType.Absolute,32));
+   fileLabel.Text="Sin diseño";fileLabel.Dock=DockStyle.Fill;fileLabel.AutoEllipsis=true;fileLabel.Font=new Font("Segoe UI",12,FontStyle.Bold);fileLabel.ForeColor=Dark;fileLabel.TextAlign=ContentAlignment.MiddleLeft;fileLabel.Margin=Padding.Empty;
+   metrics.Text="Contornos: —";metrics.Dock=DockStyle.Fill;metrics.ForeColor=Muted;metrics.Font=new Font("Segoe UI",9);metrics.TextAlign=ContentAlignment.MiddleLeft;metrics.Margin=new Padding(0,5,0,0);metrics.AutoEllipsis=true;
+   canvas.Margin=Padding.Empty;left.Controls.Add(fileLabel,0,0);left.Controls.Add(canvas,0,1);left.Controls.Add(metrics,0,2);
+   tabs.Dock=DockStyle.Fill;tabs.Padding=new Point(8,5);tabs.Margin=Padding.Empty;tabs.Font=new Font("Segoe UI",10);
+   sidebar=AddTab("Conexión");
+   Combo(ports);ports.DropDownWidth=470;FullField("Dispositivo detectado",ports);
+   ButtonStyle(refresh,"Buscar dispositivos",false);ButtonStyle(probe,"Comprobar acceso",false);Pair(refresh,probe,39);
+   Combo(protocol);protocol.DropDownWidth=310;protocol.Items.AddRange(new object[]{"HP-GL básico","HP-GL inicializado (IN/SP1)","DMPL experimental (USB)"});protocol.SelectedIndex=1;FullField("Protocolo de corte",protocol);
+   Combo(baud);baud.Items.AddRange(new object[]{"2400","4800","9600","19200","38400","57600","115200"});baud.SelectedItem="9600";Field("Baudios (solo COM)",baud);
+   Combo(flow);flow.Items.AddRange(new object[]{"Sin control","XON/XOFF","RTS/CTS","RTS/CTS + XON/XOFF"});flow.SelectedIndex=0;Field("Flujo (solo COM)",flow);
+   sidebar=AddTab("Material");
+   Field("Ancho diseño (mm)",width);Field("Ancho útil (mm)",materialW);Field("Longitud útil (mm)",materialH);Field("Margen / origen (mm)",margin);
+   Field("Unidades/mm X",unitX);Field("Unidades/mm Y",unitY);Pair(mirror,invert,33);Full(large,36);
+   sidebar=AddTab("CDR");
+   Full(new Label{Text="Motor de conversión local",Font=new Font("Segoe UI",11,FontStyle.Bold),ForeColor=Dark,TextAlign=ContentAlignment.MiddleLeft},32);
+   converterLabel.ForeColor=Muted;converterLabel.TextAlign=ContentAlignment.MiddleLeft;Full(converterLabel,60);
+   ButtonStyle(verifyCdr,"Verificar motor CDR",true);Full(verifyCdr,39);
+   ButtonStyle(convert,"Controladores y diagnóstico",false);Full(convert,39);
+   var help=new Label{Text="Formatos admitidos: SVG y CDR vectorial.\nRevise los contornos y las medidas antes del corte.",ForeColor=Muted,TextAlign=ContentAlignment.TopLeft};Full(help,66);
    var logPage=new TabPage("Registro");tabs.TabPages.Add(logPage);
-   var logLayout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1,Padding=new Padding(6)};
-   logLayout.RowStyles.Add(new RowStyle(SizeType.Absolute,43));logLayout.RowStyles.Add(new RowStyle(SizeType.Percent,100));ButtonStyle(copyLog,"Copiar registro",false);copyLog.Click+=(s,e)=>{if(log.TextLength>0)try{Clipboard.SetText(log.Text);}catch(Exception ex){MessageBox.Show(ex.Message);}};
-   log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Both;log.WordWrap=false;log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",9);logLayout.Controls.Add(copyLog,0,0);logLayout.Controls.Add(log,0,1);logPage.Controls.Add(logLayout);
+   var logLayout=Grid(1,2,Color.White);logLayout.Padding=new Padding(10);
+   logLayout.RowStyles.Add(new RowStyle(SizeType.Absolute,40));logLayout.RowStyles.Add(new RowStyle(SizeType.Percent,100));ButtonStyle(copyLog,"Copiar registro",false);copyLog.Click+=(s,e)=>{if(log.TextLength>0)try{Clipboard.SetText(log.Text);}catch(Exception ex){MessageBox.Show(ex.Message);}};
+   log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Both;log.WordWrap=false;log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",9);log.Margin=new Padding(0,5,0,0);logLayout.Controls.Add(copyLog,0,0);logLayout.Controls.Add(log,0,1);logPage.Controls.Add(logLayout);
    body.Controls.Add(left,0,0);body.Controls.Add(tabs,1,0);
-   var footer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(14,3,14,3),BackColor=Color.FromArgb(242,246,248)};
-   footer.RowStyles.Add(new RowStyle(SizeType.Absolute,40));footer.RowStyles.Add(new RowStyle(SizeType.Absolute,23));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-   var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};confirmed.Text="Confirmé origen, escala y dispositivo";confirmed.Margin=new Padding(2,10,10,0);ButtonStyle(send,"Enviar al plotter",true);ButtonStyle(cancel,"Cancelar envío",false);actions.Controls.AddRange(new Control[]{confirmed,send,cancel});
-   progress.Width=100;progress.Height=16;progress.Margin=new Padding(10,12,0,0);actions.Controls.Add(progress);footer.Controls.Add(actions,0,0);
-   lastResult.Dock=DockStyle.Fill;lastResult.ForeColor=Muted;lastResult.AutoEllipsis=true;lastResult.Text="Último envío: ninguno.";footer.Controls.Add(lastResult,0,1);
-   status.Dock=DockStyle.Fill;status.Padding=new Padding(5,1,5,0);status.ForeColor=Dark;status.AutoEllipsis=true;status.Text="Simulación — ningún comando enviado.";footer.Controls.Add(status,0,2);
-   var layout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=1};layout.RowStyles.Add(new RowStyle(SizeType.Absolute,70));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,52));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,101));layout.Controls.Add(top,0,0);layout.Controls.Add(toolbar,0,1);layout.Controls.Add(body,0,2);layout.Controls.Add(footer,0,3);Controls.Add(layout);
+   var footer=Grid(2,1,Color.White);footer.Padding=new Padding(14,8,14,8);footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,398));
+   var feedback=Grid(1,2,Color.White);feedback.Margin=new Padding(0,0,10,0);feedback.RowStyles.Add(new RowStyle(SizeType.Percent,50));feedback.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+   lastResult.Dock=DockStyle.Fill;lastResult.ForeColor=Muted;lastResult.Font=new Font("Segoe UI",9,FontStyle.Bold);lastResult.AutoEllipsis=true;lastResult.Text="Último envío: ninguno.";lastResult.TextAlign=ContentAlignment.MiddleLeft;lastResult.Margin=Padding.Empty;feedback.Controls.Add(lastResult,0,0);
+   status.Dock=DockStyle.Fill;status.ForeColor=Dark;status.Font=new Font("Segoe UI",9);status.AutoEllipsis=true;status.Text="Simulación — ningún comando enviado.";status.TextAlign=ContentAlignment.MiddleLeft;status.Margin=Padding.Empty;feedback.Controls.Add(status,0,1);
+   var actions=Grid(3,2,Color.White);actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,41));actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,35));actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,24));actions.RowStyles.Add(new RowStyle(SizeType.Absolute,32));actions.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+   confirmed.Text="Confirmé origen, escala y dispositivo";confirmed.Dock=DockStyle.Fill;confirmed.Margin=new Padding(3,0,0,0);confirmed.AutoSize=false;actions.Controls.Add(confirmed,0,0);actions.SetColumnSpan(confirmed,3);
+   ButtonStyle(send,"Enviar al plotter",true);ButtonStyle(cancel,"Cancelar envío",false);actions.Controls.Add(send,0,1);actions.Controls.Add(cancel,1,1);
+   progress.Dock=DockStyle.Fill;progress.Margin=new Padding(5,10,2,10);actions.Controls.Add(progress,2,1);
+   footer.Controls.Add(feedback,0,0);footer.Controls.Add(actions,1,0);
+   var layout=Grid(1,4,Surface);layout.RowStyles.Add(new RowStyle(SizeType.Absolute,76));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,52));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,93));layout.Controls.Add(top,0,0);layout.Controls.Add(toolbar,0,1);layout.Controls.Add(body,0,2);layout.Controls.Add(footer,0,3);Controls.Add(layout);
    import.Click+=async (s,e)=>await ImportFile();
    sample.Click+=(s,e)=>LoadSample();
    export.Click+=(s,e)=>Export();
@@ -103,15 +118,39 @@ namespace CutStudio {
    ports.SelectedIndexChanged+=(s,e)=>{if(!refreshing)InvalidateProbe();};baud.SelectedIndexChanged+=(s,e)=>InvalidateProbe();flow.SelectedIndexChanged+=(s,e)=>InvalidateProbe();
    confirmed.CheckedChanged+=(s,e)=>Buttons();large.CheckedChanged+=(s,e)=>Buttons();protocol.SelectedIndexChanged+=(s,e)=>{if(protocol.SelectedIndex==2){unitX.Value=39.370m;unitY.Value=39.370m;}else{unitX.Value=40;unitY.Value=40;}confirmed.Checked=false;UpdateJob();};
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("Espere a que termine la importación o cancele el envío local. La máquina puede conservar datos en su buffer.");}};
-   RefreshPorts();UpdateConverter();Buttons();detectionTimer.Interval=3500;detectionTimer.Tick+=(s,e)=>{if(!busy&&!ports.DroppedDown)RefreshPorts();};detectionTimer.Start();FormClosed+=(s,e)=>detectionTimer.Dispose();
+   if(liveDetection)RefreshPorts();UpdateConverter();Buttons();detectionTimer.Interval=3500;detectionTimer.Tick+=(s,e)=>{if(!busy&&!ports.DroppedDown)RefreshPorts();};if(liveDetection)detectionTimer.Start();FormClosed+=(s,e)=>{detectionTimer.Dispose();logo.Image?.Dispose();};
   }
-  FlowLayoutPanel AddTab(TabControl tabs,string name){var page=new TabPage(name);var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(8),BackColor=Color.FromArgb(247,249,251)};page.Controls.Add(panel);tabs.TabPages.Add(page);return panel;}
+  public void VerifyLayout(){
+   WindowState=FormWindowState.Normal;StartPosition=FormStartPosition.Manual;Location=new Point(10,10);ShowInTaskbar=false;
+   Size=new Size(1024,640);Show();Application.DoEvents();LoadSample();Application.DoEvents();
+   void Inside(Control c){var screen=c.RectangleToScreen(c.ClientRectangle);var area=RectangleToScreen(ClientRectangle);if(!c.Visible||screen.Width<=0||screen.Height<=0||!area.Contains(screen))throw new InvalidOperationException("Control fuera de ventana: "+c.Text+" "+screen+" / "+area);}
+   foreach(var size in new[]{new Size(1024,640),new Size(1280,720)}){
+    Size=size;PerformLayout();Application.DoEvents();Inside(send);Inside(cancel);Inside(confirmed);Inside(lastResult);Inside(status);Inside(connection);Inside(import);
+    tabs.SelectedIndex=0;Application.DoEvents();Inside(ports);Inside(probe);Inside(protocol);
+    tabs.SelectedIndex=1;Application.DoEvents();Inside(width);Inside(materialW);Inside(unitY);
+    tabs.SelectedIndex=2;Application.DoEvents();Inside(verifyCdr);Inside(convert);
+    tabs.SelectedIndex=3;Application.DoEvents();Inside(copyLog);Inside(log);
+   }
+   tabs.SelectedIndex=1;Application.DoEvents();using(var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height)){DrawToBitmap(bitmap,new Rectangle(Point.Empty,ClientSize));bitmap.Save("layout-preview.png",System.Drawing.Imaging.ImageFormat.Png);}
+   if(Icon==null)throw new InvalidOperationException("Icono no disponible.");
+   Close();
+  }
+  static TableLayoutPanel Grid(int cols,int rows,Color bg)=>new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=cols,RowCount=rows,Margin=Padding.Empty,BackColor=bg,CellBorderStyle=TableLayoutPanelCellBorderStyle.None};
+  TableLayoutPanel AddTab(string name){
+   var page=new TabPage(name){Padding=Padding.Empty,BackColor=Color.White};
+   var viewport=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Color.White};
+   var table=Grid(2,0,Color.White);table.Dock=DockStyle.Top;table.AutoSize=true;table.AutoSizeMode=AutoSizeMode.GrowAndShrink;table.Padding=new Padding(12,8,12,8);table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,52));table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,48));
+   viewport.Controls.Add(table);page.Controls.Add(viewport);tabs.TabPages.Add(page);return table;
+  }
+  int Row(int height){int index=sidebar.RowCount++;sidebar.RowStyles.Add(new RowStyle(SizeType.Absolute,height));return index;}
+  void Full(Control c,int height){int row=Row(height);c.Dock=DockStyle.Fill;c.Margin=new Padding(0,3,0,3);sidebar.Controls.Add(c,0,row);sidebar.SetColumnSpan(c,2);}
+  void Pair(Control a,Control b,int height){int row=Row(height);a.Dock=b.Dock=DockStyle.Fill;a.Margin=new Padding(0,3,4,3);b.Margin=new Padding(4,3,0,3);sidebar.Controls.Add(a,0,row);sidebar.Controls.Add(b,1,row);}
+  void Field(string caption,Control ctr){var l=new Label{Text=caption,ForeColor=Muted,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true};Pair(l,ctr,36);}
+  void FullField(string caption,Control ctr){Full(new Label{Text=caption,ForeColor=Muted,TextAlign=ContentAlignment.MiddleLeft},28);Full(ctr,34);}
   void Record(string message){log.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+message+Environment.NewLine);if(log.TextLength>100000)log.Text=log.Text.Substring(log.TextLength-75000);log.SelectionStart=log.TextLength;log.ScrollToCaret();}
-  static NumericUpDown Number(decimal v,decimal min,decimal max,int precision){return new NumericUpDown{Minimum=min,Maximum=max,DecimalPlaces=precision,Value=v,Width=294,Increment=precision==3?0.1m:1m,ThousandsSeparator=false};}
-  void Combo(ComboBox box){box.DropDownStyle=ComboBoxStyle.DropDownList;box.Width=294;}
-  void Section(string caption){var label=new Label{Text=caption,AutoSize=false,Size=new Size(296,35),Font=new Font("Segoe UI",12,FontStyle.Bold),TextAlign=ContentAlignment.BottomLeft,ForeColor=Dark};sidebar.Controls.Add(label);}
-  void Field(string caption,Control ctr){var l=new Label{Text=caption,AutoSize=true,ForeColor=Muted,Margin=new Padding(3,7,0,0)};sidebar.Controls.Add(l);sidebar.Controls.Add(ctr);}
-  void ButtonStyle(Button b,string t,bool primary){b.Text=t;b.AutoSize=true;b.MinimumSize=new Size(120,35);b.Padding=new Padding(8,3,8,3);b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderColor=Color.FromArgb(186,197,205);b.BackColor=primary?Accent:Color.White;b.ForeColor=primary?Color.White:Dark;b.Cursor=Cursors.Hand;}
+  static NumericUpDown Number(decimal v,decimal min,decimal max,int precision){return new NumericUpDown{Minimum=min,Maximum=max,DecimalPlaces=precision,Value=v,Increment=precision==3?0.1m:1m,ThousandsSeparator=false,TextAlign=HorizontalAlignment.Right};}
+  void Combo(ComboBox box){box.DropDownStyle=ComboBoxStyle.DropDownList;box.IntegralHeight=true;}
+  void ButtonStyle(Button b,string t,bool primary){b.Text=t;b.AutoSize=false;b.Dock=DockStyle.Fill;b.Margin=new Padding(3,3,3,3);b.Padding=new Padding(5,0,5,0);b.TextAlign=ContentAlignment.MiddleCenter;b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderSize=1;b.FlatAppearance.BorderColor=primary?Accent:Border;b.BackColor=primary?Accent:Color.White;b.ForeColor=primary?Color.White:Dark;b.Cursor=Cursors.Hand;b.UseVisualStyleBackColor=false;}
   void InvalidateProbe(){probedKey="";confirmed.Checked=false;ConnectionStatus();Buttons();}
   void ConnectionStatus(){
    var e=Selected;
