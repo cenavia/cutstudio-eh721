@@ -98,7 +98,7 @@ namespace CutStudio {
   public static void Probe(PlotterEndpoint e){using var file=Open(e);}
   public static void Send(PlotterEndpoint e,Job job,CancellationToken token,Action<int> report){
    var bytes=Encoding.ASCII.GetBytes(job.Commands);
-   if(bytes.Length==0||bytes.Length>2048)throw new InvalidOperationException("USB piloto: máximo 2048 bytes.");
+   if(bytes.Length==0||bytes.Length>Job.PilotMaxBytes)throw new InvalidOperationException("USB piloto: máximo 2048 bytes.");
    token.ThrowIfCancellationRequested();
    using var file=Open(e);
    using var done=new EventWaitHandle(false,EventResetMode.ManualReset);
