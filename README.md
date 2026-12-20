@@ -2,6 +2,18 @@
 
 Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por USB directo o puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
 
+## Versión 0.10.0 — operaciones por capas y colores
+
+[Versiones e instaladores](https://github.com/cenavia/cutstudio-eh721/releases) · [Manual de operaciones](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.10-operations/docs/Manual_CutStudio_v0.10_Operaciones.md) · [Compilación y pruebas Windows](https://github.com/cenavia/cutstudio-eh721/actions/runs/50573700509).
+
+Filtra corte (incluidos interiores), doblez, perforación y marcado; protege referencias y excluye grupos sin clasificar. Los colores sugieren operaciones, no autorizan corte. Conserva las coordenadas del diseño completo y exige confirmar la herramienta de las operaciones distintas de corte. No cambia fuerza ni herramienta automáticamente. La conversión CDR puede perder nombres de capas; verifique la clasificación. El perfil USB ampliado sigue siendo experimental. Código en `pilot/v0.10-operations`. Validación en hardware pendiente.
+
+## Versión 0.9.0 — optimización geométrica
+
+[Descargar instalador](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.9.0-pilot.8/CutStudio_EH721_v0.9.0_USB_Piloto.zip) · [Manual](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.9-geometry/docs/Manual_CutStudio_v0.9_Geometria.md) · [Regresiones](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.9.0-pilot.8/regression-result.txt).
+
+Comparación visual original/optimizado, tolerancia y desviación medida, deduplicación exacta de contornos cíclicos/inversos y protección contra cruces propios introducidos. Compilación y pruebas Windows aprobadas; hardware pendiente. Instalación independiente.
+
 ## Versión 0.8.0 — USB extendido y optimización geométrica
 
 [Descargar instalador](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.8.0-pilot.7/CutStudio_EH721_v0.8.0_USB_Piloto.zip) · [Manual ASD-STE100 adaptado](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.8.0-pilot.7/Manual_CutStudio_v0.8_ASD-STE100.html) · [Molde de cartera](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.8.0-pilot.7/Cartera_Hombre_Modelo.zip).
@@ -75,4 +87,4 @@ Prueba primero con portabolígrafos o cuchilla retirada. Los valores de conexió
 
 ## Licencias
 
-El código original se publica en repositorio privado sin asignar licencia open source por defecto. Los componentes de terceros conservan sus licencias; consulta [THIRD_PARTY](src/CutStudio/THIRD_PARTY.md) y los avisos contenidos en `runtime.zip` antes de redistribuir el producto.
+El código original se publica en repositorio público sin asignar licencia open source por defecto. Los componentes de terceros conservan sus licencias; consulta [THIRD_PARTY](src/CutStudio/THIRD_PARTY.md) y los avisos contenidos en `runtime.zip` antes de redistribuir el producto.
