@@ -5,6 +5,7 @@ using System.Linq;
 namespace CutStudio {
  static class RegressionTests {
   public static Drawing Modelo11()=>ReadFixture("Modelo11");
+  public static Drawing Modelo11Completo()=>ReadFixture("Modelo11Completo");
   public static Drawing Cartera()=>ReadFixture("Cartera");
   static Drawing ReadFixture(string name){
    string path=Path.Combine(Path.GetTempPath(),"CutStudio-modelo11-"+Guid.NewGuid().ToString("N")+".svg");
@@ -57,6 +58,17 @@ namespace CutStudio {
    records.Add($"Geometría: duplicados cíclicos e inversos verificados, desviación máxima {opt.MaxDeviation:F5} mm.");
    records.Add($"Cartera: {wallet.Paths.Count} contornos, {wallet.Bytes} bytes, 460 x 268 mm. Bloques conservan comandos; cancelación y progreso simulados.");
    records.Add($"Optimización: {opt.OriginalNodes} -> {opt.Nodes} nodos; {opt.RemovedPaths} duplicado exacto eliminado.");
+   var mixed=Modelo11Completo();var groups=Operations.Groups(mixed);
+   var cut=Operations.Select(mixed,groups,Operation.Corte);var fold=Operations.Select(mixed,groups,Operation.Doblez);
+   var cutJob=Job.Build(cut,364,630,500,10,40,40,false,true,1);
+   var foldJob=Job.Build(fold,364,630,500,10,40,40,false,true,1);
+   var pure=Job.Build(d,364,630,500,10,40,40,false,true,1);
+   if(cut.Paths.Count!=3||fold.Paths.Count!=14||cutJob.Commands!=pure.Commands||cutJob.Width!=foldJob.Width||cutJob.Height!=foldJob.Height||cut.Bounds!=fold.Bounds)throw new Exception("Filtro Modelo11 o escala incorrectos.");
+   var walletDrawing=Cartera();var walletGroups=Operations.Groups(walletDrawing);if(Operations.Select(walletDrawing,walletGroups,Operation.Corte).Paths.Count!=9||Operations.Select(walletDrawing,walletGroups,Operation.Perforacion).Paths.Count!=477)throw new Exception("Clasificación de cartera incorrecta.");
+   var test=new Drawing();test.Add(points,new PathInfo("Sin capa","#ff0000",false,Operation.SinClasificar));test.Add(points,new PathInfo("Referencia","#808080",false,Operation.Referencia));
+   var unknown=Operations.Groups(test);if(Operations.Select(test,unknown,Operation.Corte).Paths.Count!=0||Operations.ColorSuggestion("#ff0000")!=Operation.Corte)throw new Exception("Color desconocido no debe autorizar corte.");
+   unknown[0].Assigned=Operation.Corte;unknown[1].Assigned=Operation.Corte;if(Operations.Select(test,unknown,Operation.Corte).Paths.Count!=1)throw new Exception("Referencia protegida no debe enviarse.");
+   records.Add("Operaciones: Modelo11 3 corte / 14 doblez, origen y escala compartidos; color sin clasificar y referencia bloqueados.");
    if(Environment.GetCommandLineArgs().Contains("--ci-self-test"))File.WriteAllLines("regression-result.txt",records);
   }
  }

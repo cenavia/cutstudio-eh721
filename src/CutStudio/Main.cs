@@ -15,7 +15,7 @@ namespace CutStudio {
   [STAThread] static void Main(string[] args){if(args.Contains("--ci-self-test")){try{Installer.SelfTest();PlotterDiscovery.Scan();Environment.ExitCode=0;}catch(Exception ex){Console.Error.WriteLine(ex);Environment.ExitCode=1;}return;}Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Contains("--ci-connection-test")){try{MainForm.VerifyConnection();Environment.ExitCode=0;}catch(Exception ex){File.WriteAllText("connection-error.txt",ex.ToString());Environment.ExitCode=1;}return;}if(args.Contains("--ci-layout-test")){try{using var form=new MainForm(false);form.VerifyLayout();Environment.ExitCode=0;}catch(Exception ex){Console.Error.WriteLine(ex);try{File.WriteAllText("layout-error.txt",ex.ToString());}catch{}Environment.ExitCode=1;}return;}try{if(Installer.Handle(args))return;Application.Run(new MainForm());}catch(Exception e){MessageBox.Show(e.Message,"CutStudio",MessageBoxButtons.OK,MessageBoxIcon.Error);}}
  }
  sealed class Canvas:Panel {
-  public Job Current; public bool ShowOriginal; public double MaterialW=630,MaterialH=500;
+  public Job Current; public bool ShowOriginal;public readonly List<(List<P> Points,Color Color)> Context=new List<(List<P>,Color)>(); public double MaterialW=630,MaterialH=500;
   public Canvas(){DoubleBuffered=true;BackColor=Color.FromArgb(225,234,234);Dock=DockStyle.Fill;AccessibleName="Vista previa del corte";}
   protected override void OnPaint(PaintEventArgs e){
    base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -27,6 +27,7 @@ namespace CutStudio {
     for(double i=step;i<MaterialH;i+=step)g.DrawLine(grid,x,y+(float)i*scale,x+w,y+(float)i*scale);
    }
    using(var pen=new Pen(Color.FromArgb(159,174,184)))g.DrawRectangle(pen,x,y,w,h);
+   foreach(var path in Context){using(var contextPen=new Pen(path.Color,1.25f)){contextPen.DashStyle=DashStyle.Dash;g.SetClip(area);var points=path.Points.Select(q=>new PointF(x+(float)q.X*scale,y+(float)q.Y*scale)).ToArray();if(points.Length>1)g.DrawLines(contextPen,points);g.ResetClip();}}
    if(Current!=null&&ShowOriginal){using(var originalPen=new Pen(Color.FromArgb(219,123,40),3f)){
     g.SetClip(area);foreach(var p in Current.OriginalPaths){var points=p.Select(q=>new PointF(x+(float)q.X*scale,y+(float)q.Y*scale)).ToArray();if(points.Length>1)g.DrawLines(originalPen,points);}g.ResetClip();
    }}
@@ -36,7 +37,7 @@ namespace CutStudio {
    using(var brush=new SolidBrush(Color.FromArgb(64,83,100))){
     g.DrawString(MaterialW.ToString("0.#")+" mm",Font,brush,x+4,y-22);
     g.DrawString(MaterialH.ToString("0.#")+" mm",Font,brush,x+4,y+h+4);
-    if(Current==null)g.DrawString("Importe un CDR o SVG para comenzar",Font,brush,x+12,y+12);
+    if(Current==null&&Context.Count==0)g.DrawString("Importe un CDR o SVG para comenzar",Font,brush,x+12,y+12);
    }
   }
  }
@@ -51,6 +52,10 @@ namespace CutStudio {
   readonly NumericUpDown delayUsb=Number(1000,250,5000,0),tolerance=Number(0,0,0.25m,3);
   readonly CheckBox extendedUsb=new CheckBox{Text="Habilitar USB extendido (piloto)",AutoSize=true},deduplicate=new CheckBox{Text="Eliminar contornos idénticos",AutoSize=true};
   readonly Button saveProfile=new Button();
+  readonly ComboBox groupSelect=new ComboBox(),assignment=new ComboBox(),activeOperation=new ComboBox();
+  readonly CheckBox toolConfirmed=new CheckBox{Text="Confirmé herramienta de esta operación",AutoSize=true};readonly Label groupStatus=new Label(),operationStatus=new Label();
+  List<OperationGroup> groups=new List<OperationGroup>();bool mapping;
+  Operation ActiveOp=>activeOperation.SelectedItem is Operation op?op:Operation.Corte;
   readonly CheckBox showOriginal=new CheckBox{Text="Superponer original (naranja)",AutoSize=true}; readonly Label geoReport=new Label();
   readonly Button send=new Button(),cancel=new Button(),import=new Button(),sample=new Button(),export=new Button(),proof=new Button(),convert=new Button(),refresh=new Button();
   readonly Label connection=new Label(); readonly Button probe=new Button(); readonly System.Windows.Forms.Timer detectionTimer=new System.Windows.Forms.Timer(); string probedKey=""; bool refreshing, targetSeen, scanFailed; string scanError="";
@@ -64,7 +69,7 @@ namespace CutStudio {
   readonly Color Surface=Color.FromArgb(246,248,249), Border=Color.FromArgb(212,222,225);
   public MainForm(bool liveDetection=true,Func<(List<PlotterEndpoint> Items,bool TargetPresent)> discover=null,Action<PlotterEndpoint> usbProbe=null){
    this.liveDetection=liveDetection;this.discover=discover??PlotterDiscovery.Scan;this.usbProbe=usbProbe??UsbPlotter.Probe;
-   Text="CutStudio · EH721 · v0.9.0";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1120,720);MinimumSize=new Size(800,540);WindowState=FormWindowState.Maximized;
+   Text="CutStudio · EH721 · v0.10.0";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1120,720);MinimumSize=new Size(800,540);WindowState=FormWindowState.Maximized;
    Font=new Font("Segoe UI",10);AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;BackColor=Surface;
    try{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);}catch{}
    var top=Grid(3,1,Dark);top.Padding=new Padding(16,9,16,9);
@@ -120,6 +125,13 @@ namespace CutStudio {
    Field("Tolerancia (mm)",tolerance);Full(deduplicate,30);Full(showOriginal,30);
    geoReport.ForeColor=Muted;geoReport.TextAlign=ContentAlignment.TopLeft;Full(geoReport,105);
    Full(new Label{Text="0 conserva nodos. Duplicados exactos incluyen contornos cerrados con otro inicio. Naranja: original. Verde: resultado.",ForeColor=Muted},76);
+   sidebar=AddTab("Capas");
+   Combo(groupSelect);groupSelect.DropDownWidth=520;FullField("Grupo / color",groupSelect);
+   Combo(assignment);assignment.Items.AddRange(Enum.GetValues<Operation>().Cast<object>().ToArray());Field("Asignar operación",assignment);
+   groupStatus.ForeColor=Muted;groupStatus.TextAlign=ContentAlignment.MiddleLeft;Full(groupStatus,47);
+   Combo(activeOperation);activeOperation.Items.AddRange(new object[]{Operation.Corte,Operation.Doblez,Operation.Perforacion,Operation.Marcado});activeOperation.SelectedItem=Operation.Corte;
+   Field("Enviar solo",activeOperation);Full(toolConfirmed,32);
+   operationStatus.ForeColor=Muted;operationStatus.TextAlign=ContentAlignment.TopLeft;Full(operationStatus,65);
    body.Controls.Add(left,0,0);body.Controls.Add(tabs,1,0);
    var footer=Grid(2,1,Color.White);footer.Padding=new Padding(14,8,14,8);footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,398));
    var feedback=Grid(1,3,Color.White);feedback.Margin=new Padding(0,0,10,0);for(int i=0;i<3;i++)feedback.RowStyles.Add(new RowStyle(SizeType.Percent,100f/3));
@@ -146,6 +158,10 @@ namespace CutStudio {
    extendedUsb.CheckedChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};
    maxUsb.SelectedIndexChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};blockUsb.SelectedIndexChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};
    delayUsb.ValueChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};tolerance.ValueChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};deduplicate.CheckedChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};
+   groupSelect.SelectedIndexChanged+=(s,e)=>SelectGroup();
+   assignment.SelectedIndexChanged+=(s,e)=>{if(mapping||groupSelect.SelectedItem is not OperationGroup g||g.Locked||assignment.SelectedItem is not Operation op)return;g.Assigned=op;mapping=true;int idx=groupSelect.SelectedIndex;groupSelect.Items[idx]=g;groupSelect.SelectedIndex=idx;mapping=false;SelectGroup();InvalidateOperation();};
+   activeOperation.SelectedIndexChanged+=(s,e)=>{if(!mapping)InvalidateOperation();};
+   toolConfirmed.CheckedChanged+=(s,e)=>{if(!mapping){confirmed.Checked=false;Buttons();}};
    showOriginal.CheckedChanged+=(s,e)=>{canvas.ShowOriginal=showOriginal.Checked;canvas.Invalidate();};
    saveProfile.Click+=(s,e)=>{try{CurrentProfile().Save();status.Text="Perfil guardado. USB extendido requiere activación por sesión.";Record(status.Text);}catch(Exception ex){status.Text=ex.Message;}};
    confirmed.CheckedChanged+=(s,e)=>Buttons();large.CheckedChanged+=(s,e)=>Buttons();protocol.SelectedIndexChanged+=(s,e)=>{if(protocol.SelectedIndex==2){unitX.Value=39.370m;unitY.Value=39.370m;}else{unitX.Value=40;unitY.Value=40;}confirmed.Checked=false;UpdateJob();};
@@ -177,6 +193,11 @@ namespace CutStudio {
    Require(form.job!=null&&form.job.Bytes>Job.PilotMaxBytes&&!form.send.Enabled&&form.sendReason.Text.Contains("Límite USB"),"Trabajo mayor al límite debe bloquearse con motivo visible.");
    form.extendedUsb.Checked=true;form.maxUsb.SelectedItem=500000;form.confirmed.Checked=true;Require(form.send.Enabled,"Perfil ampliado debe habilitar HP-GL válido.");
    form.extendedUsb.Checked=false;Require(!form.send.Enabled&&!form.confirmed.Checked,"Desactivar piloto debe revocar autorización.");
+   form.LoadDrawing(RegressionTests.Modelo11Completo(),"Modelo11_Completo.svg");form.confirmed.Checked=true;
+   Require(form.job!=null&&form.job.Paths.Count==3&&form.send.Enabled,"Solo corte debe habilitarse para el completo.");
+   form.activeOperation.SelectedItem=Operation.Doblez;form.confirmed.Checked=true;
+   Require(form.job!=null&&form.job.Paths.Count==14&&!form.send.Enabled,"Doblez debe exigir confirmación de herramienta.");
+   form.toolConfirmed.Checked=true;form.confirmed.Checked=true;Require(form.send.Enabled,"Doblez confirmado, solo trayectorias de doblez.");
    form.LoadSample();
    form.confirmed.Checked=true;form.OnTargetChange(true);Require(!form.send.Enabled&&!form.confirmed.Checked,"La retirada invalida inmediatamente incluso con la misma ruta.");
    form.Close();
@@ -193,6 +214,7 @@ namespace CutStudio {
     tabs.SelectedIndex=3;Application.DoEvents();Inside(copyLog);Inside(log);
     tabs.SelectedIndex=4;Application.DoEvents();Inside(extendedUsb);Inside(maxUsb);
     tabs.SelectedIndex=5;Application.DoEvents();Inside(tolerance);Inside(showOriginal);Inside(geoReport);
+    tabs.SelectedIndex=6;Application.DoEvents();Inside(groupSelect);Inside(assignment);Inside(activeOperation);Inside(toolConfirmed);
    }
    tabs.SelectedIndex=1;Application.DoEvents();using(var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height)){DrawToBitmap(bitmap,new Rectangle(Point.Empty,ClientSize));bitmap.Save("layout-preview.png",System.Drawing.Imaging.ImageFormat.Png);}
    if(Icon==null)throw new InvalidOperationException("Icono no disponible.");
@@ -300,12 +322,38 @@ namespace CutStudio {
   }
   static Task<T> RunSta<T>(Func<T> f){var tcs=new TaskCompletionSource<T>();var thread=new Thread(()=>{try{tcs.SetResult(f());}catch(Exception ex){tcs.SetException(ex);}});thread.SetApartmentState(ApartmentState.STA);thread.IsBackground=true;thread.Start();return tcs.Task;}
   void LoadSample(){var d=new Drawing();d.Paths.Add(new List<P>{new P(0,0),new P(50,0),new P(50,50),new P(0,50),new P(0,0)});d.Paths.Add(new List<P>{new P(18,18),new P(32,18),new P(25,32),new P(18,18)});LoadDrawing(d,"Prueba de calibración · 50 mm");}
-  void LoadDrawing(Drawing d,string name){drawing=d;fileLabel.Text=name;changing=true;double w=d.Bounds.Width>0?d.Bounds.Width:d.Bounds.Height;width.Value=Math.Max(width.Minimum,Math.Min(width.Maximum,(decimal)w));changing=false;confirmed.Checked=false;UpdateJob();}
+  void LoadDrawing(Drawing d,string name){
+   drawing=d;fileLabel.Text=name;changing=true;mapping=true;
+   groups=Operations.Groups(d);groupSelect.Items.Clear();groupSelect.Items.AddRange(groups.Cast<object>().ToArray());if(groups.Count>0)groupSelect.SelectedIndex=0;
+   activeOperation.SelectedItem=Operation.Corte;toolConfirmed.Checked=false;mapping=false;SelectGroup();
+   double w=d.Bounds.Width>0?d.Bounds.Width:d.Bounds.Height;width.Value=Math.Max(width.Minimum,Math.Min(width.Maximum,(decimal)w));changing=false;confirmed.Checked=false;UpdateJob();
+  }
+  void SelectGroup(){
+   if(mapping)return;mapping=true;
+   if(groupSelect.SelectedItem is OperationGroup g){
+    assignment.SelectedItem=g.Assigned;assignment.Enabled=!busy&&!g.Locked;
+    var suggested=Operations.ColorSuggestion(g.Color);groupStatus.Text=g.Locked?"Referencia protegida: no se envía.":$"{g.Indices.Count} contornos · {g.Assigned}"+(g.Assigned==Operation.SinClasificar&&suggested!=Operation.SinClasificar?$"\nSugerencia color: {suggested}":"");
+   }else{assignment.SelectedIndex=-1;groupStatus.Text="Importe un diseño.";}
+   mapping=false;
+  }
+  void InvalidateOperation(){mapping=true;toolConfirmed.Checked=false;mapping=false;confirmed.Checked=false;UpdateJob();}
+  static Color OpColor(Operation op)=>op switch {Operation.Doblez=>Color.RoyalBlue,Operation.Perforacion=>Color.DarkGoldenrod,Operation.Marcado=>Color.DarkOrange,Operation.Referencia=>Color.Gray,Operation.SinClasificar=>Color.DarkGray,_=>Color.Firebrick};
+  void ContextPreview(){
+   canvas.Context.Clear();if(drawing==null)return;
+   var b=drawing.Bounds;double baseWidth=b.Width>0?b.Width:Math.Max(b.Width,b.Height);if(baseWidth<=0)return;double scale=(double)width.Value/baseWidth,offset=(double)margin.Value;
+   foreach(var g in groups){
+    if(Operations.Includes(ActiveOp,g.Assigned)&&!g.Locked)continue;
+    foreach(int i in g.Indices){var pp=drawing.Paths[i].Select(p=>new P(offset+(mirror.Checked?b.Right-p.X:p.X-b.Left)*scale,offset+(invert.Checked?b.Bottom-p.Y:p.Y-b.Top)*scale)).ToList();canvas.Context.Add((pp,OpColor(g.Assigned)));}
+   }
+  }
   void UpdateJob(){
    job=null;canvas.MaterialW=(double)materialW.Value;canvas.MaterialH=(double)materialH.Value;
-   if(drawing!=null)try{job=Job.Build(drawing,(double)width.Value,(double)materialW.Value,(double)materialH.Value,(double)margin.Value,(double)unitX.Value,(double)unitY.Value,mirror.Checked,invert.Checked,protocol.SelectedIndex,true,(double)tolerance.Value,deduplicate.Checked);
+   if(drawing!=null)try{var selected=Operations.Select(drawing,groups,ActiveOp);job=Job.Build(selected,(double)width.Value,(double)materialW.Value,(double)materialH.Value,(double)margin.Value,(double)unitX.Value,(double)unitY.Value,mirror.Checked,invert.Checked,protocol.SelectedIndex,true,(double)tolerance.Value,deduplicate.Checked);
     metrics.Text=string.Format("Tamaño: {0:0.00} × {1:0.00} mm   |   {2} contornos   |   {3:0.0} mm de corte   |   {4} bytes",job.Width,job.Height,job.Paths.Count,job.Length,job.Bytes);status.Text=$"Nodos {job.OriginalNodes} → {job.Nodes}; duplicados {job.RemovedPaths}. "+(job.Compact?$"HP-GL {job.OriginalBytes} → {job.Bytes} B.":"Vista previa lista.");
    }catch(Exception ex){metrics.Text="Trabajo inválido: "+ex.Message;status.Text="Envío bloqueado.";}
+   int active=groups.Where(g=>!g.Locked&&Operations.Includes(ActiveOp,g.Assigned)).Sum(g=>g.Indices.Count),total=groups.Sum(g=>g.Indices.Count),unknown=groups.Where(g=>g.Assigned==Operation.SinClasificar).Sum(g=>g.Indices.Count);
+   operationStatus.Text=$"{ActiveOp}: {active} activos / {total} total.\nSin clasificar: {unknown}. Excluidos: {total-active}.\nVerde: envío. Punteado: excluido.";
+   ContextPreview();
    geoReport.Text=job==null?"Sin trabajo válido.":$"Nodos: {job.OriginalNodes} → {job.Nodes}\nDuplicados: {job.RemovedPaths}\nDesviación máx.: {job.MaxDeviation:0.0000} mm\nContornos protegidos: {job.RetainedPaths}";
    canvas.Current=job;canvas.Invalidate();Buttons();
   }
@@ -313,7 +361,7 @@ namespace CutStudio {
   string SendBlockReason(){
    var e=Selected;
    if(busy)return "Operación en curso.";
-   if(job==null)return drawing==null?"Abra un diseño para cortar.":"Revise dimensiones y material.";
+   if(job==null)return drawing==null?"Abra un diseño para cortar.":"Revise operación activa, capas y material.";
    if(scanFailed)return "Error de detección USB/COM.";
    if(e==null)return "Conecte el plotter.";
    if(probedKey!=e.Key)return "Acceso al plotter no comprobado.";
@@ -323,6 +371,7 @@ namespace CutStudio {
     var profile=CurrentProfile();if(job.Bytes>profile.MaxBytes)return $"Límite USB: {job.Bytes} / {profile.MaxBytes} bytes.";
    }
    if(!e.Usb&&job.Bytes>Job.PilotMaxBytes&&!large.Checked)return $"Límite COM: {job.Bytes} / {Job.PilotMaxBytes} bytes.";
+   if(ActiveOp!=Operation.Corte&&!toolConfirmed.Checked)return "Confirme herramienta de la operación.";
    if(!confirmed.Checked)return "Confirme origen, escala y dispositivo.";
    return "";
   }
@@ -334,9 +383,10 @@ namespace CutStudio {
    cancel.Enabled=sending!=null&&!sending.IsCancellationRequested;
    foreach(Control c in new Control[]{width,materialW,materialH,margin,unitX,unitY,mirror,invert,ports,baud,flow,protocol,confirmed,large})c.Enabled=!busy;
    foreach(Control c in new Control[]{extendedUsb,maxUsb,blockUsb,delayUsb,tolerance,deduplicate,saveProfile})c.Enabled=!busy;
+   groupSelect.Enabled=activeOperation.Enabled=!busy&&drawing!=null;assignment.Enabled=!busy&&groupSelect.SelectedItem is OperationGroup g&&!g.Locked;toolConfirmed.Enabled=!busy&&drawing!=null&&ActiveOp!=Operation.Corte;
    baud.Enabled=flow.Enabled=!busy&&endpoint!=null&&!endpoint.Usb;large.Enabled=!busy&&endpoint!=null&&!endpoint.Usb;confirmed.Enabled=!busy&&endpoint!=null&&probedKey==endpoint.Key;
   }
-  void Export(){if(job==null)return;using(var dlg=new SaveFileDialog{Filter="Comandos de plotter / PLT|*.plt",FileName="corte.plt"})if(dlg.ShowDialog()==DialogResult.OK)try{File.WriteAllText(dlg.FileName,job.Commands,System.Text.Encoding.ASCII);status.Text="PLT exportado; no enviado al plotter.";}catch(Exception ex){MessageBox.Show(ex.Message);}}
+  void Export(){if(job==null)return;using(var dlg=new SaveFileDialog{Filter="Comandos de plotter / PLT|*.plt",FileName=ActiveOp.ToString()+".plt"})if(dlg.ShowDialog()==DialogResult.OK)try{File.WriteAllText(dlg.FileName,job.Commands,System.Text.Encoding.ASCII);status.Text="PLT exportado; no enviado al plotter.";}catch(Exception ex){MessageBox.Show(ex.Message);}}
   void PrintProof(){
    if(job==null)return;
    using(var doc=new PrintDocument())using(var dlg=new PrintDialog{Document=doc,UseEXDialog=true}){
@@ -350,7 +400,7 @@ namespace CutStudio {
    long authorizationEpoch=connectionEpoch;Job authorizedJob=job;UsbProfile activeProfile=CurrentProfile();bool extended=endpoint.Usb&&job.Bytes>Job.PilotMaxBytes&&extendedUsb.Checked;
    if(extended&&MessageBox.Show("USB extendido experimental. Windows confirma escritura, no disponibilidad del búfer ni corte terminado. Use portabolígrafo o cuchilla retirada en la primera prueba. Si hay movimientos incorrectos, detenga físicamente el equipo. No se reintenta automáticamente. ¿Autoriza la prueba por bloques?","Prueba USB extendida",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
    if(SendBlockReason().Length!=0||authorizationEpoch!=connectionEpoch||job!=authorizedJob)return;
-   var answer=MessageBox.Show("Se moverá físicamente el plotter.\n\nCompruebe que usa portabolígrafo o que la cuchilla está retirada durante la calibración; material sujeto, origen configurado, velocidad y presión desde el panel, sin personas ni objetos en la trayectoria.\n\nCancelar el envío NO garantiza detener la máquina. Tenga disponible el control físico.\n\nOptimización geométrica: "+(tolerance.Value>0||deduplicate.Checked?"activa; revise el contorno.":"desactivada.")+".\nProtocolo: "+protocol.Text+(job.Compact?" (compacto: múltiples coordenadas por comando; primera prueba con portabolígrafo).":"")+". La inicialización puede cambiar el origen o los ajustes del equipo.\n\n¿Enviar este trabajo de "+job.Bytes+" bytes a "+ports.Text+"?","Confirmar movimiento",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+   var answer=MessageBox.Show("Se moverá físicamente el plotter.\n\nCompruebe que usa portabolígrafo o que la cuchilla está retirada durante la calibración; material sujeto, origen configurado, velocidad y presión desde el panel, sin personas ni objetos en la trayectoria.\n\nCancelar el envío NO garantiza detener la máquina. Tenga disponible el control físico.\n\nOperación: "+ActiveOp+". El software no cambia presión ni herramienta.\nOptimización geométrica: "+(tolerance.Value>0||deduplicate.Checked?"activa; revise el contorno.":"desactivada.")+".\nProtocolo: "+protocol.Text+(job.Compact?" (compacto: múltiples coordenadas por comando; primera prueba con portabolígrafo).":"")+". La inicialización puede cambiar el origen o los ajustes del equipo.\n\n¿Enviar este trabajo de "+job.Bytes+" bytes a "+ports.Text+"?","Confirmar movimiento",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
    if(answer!=DialogResult.Yes)return;
    RefreshPorts();if(SendBlockReason().Length!=0||authorizationEpoch!=connectionEpoch||Selected?.Key!=endpoint.Key||job!=authorizedJob){status.Text="Conexión o trabajo cambiado. Revise y confirme de nuevo.";return;}
    Job current=job;string port=endpoint.Path;int rate=int.Parse(baud.Text);Handshake handshake=new[]{Handshake.None,Handshake.XOnXOff,Handshake.RequestToSend,Handshake.RequestToSendXOnXOff}[flow.SelectedIndex];sending=new CancellationTokenSource();var token=sending.Token;

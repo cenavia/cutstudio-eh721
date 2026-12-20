@@ -8,7 +8,7 @@
     <ApplicationIcon>Assets/CutStudio.ico</ApplicationIcon>
     <RootNamespace>CutStudio</RootNamespace>
     <AssemblyName>CutStudio</AssemblyName>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <PublishSingleFile>true</PublishSingleFile>
@@ -23,6 +23,7 @@
     <PackageReference Include="System.IO.Ports" Version="10.0.0"/>
     <EmbeddedResource Include="Regression/Modelo11_Corte.svg" LogicalName="CutStudio.Regression.Modelo11.svg" />
     <EmbeddedResource Include="Regression/Cartera_Hombre_PruebaCompleja.svg" LogicalName="CutStudio.Regression.Cartera.svg" />
+    <EmbeddedResource Include="Regression/Modelo11_Completo.svg" LogicalName="CutStudio.Regression.Modelo11Completo.svg" />
     <EmbeddedResource Include="runtime.zip" LogicalName="CutStudio.Runtime.zip" />
   </ItemGroup>
 </Project>

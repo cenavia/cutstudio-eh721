@@ -1,7 +1,7 @@
 name: Windows USB pilot
 on:
   push:
-    branches: ['pilot/v0.9-geometry']
+    branches: ['pilot/v0.10-operations']
   workflow_dispatch:
 permissions:
   contents: write
@@ -40,24 +40,26 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item publish/CutStudio.exe dist/CutStudio_Setup_v0.9.0.exe
+          Copy-Item publish/CutStudio.exe dist/CutStudio_Setup_v0.10.0.exe
           Copy-Item docs/Manual_CutStudio_v0.8_ASD-STE100.* dist/
           Copy-Item docs/Manual_CutStudio_v0.9_Geometria.md dist/
+          Copy-Item docs/Manual_CutStudio_v0.10_Operaciones.md dist/
+          Copy-Item src/CutStudio/Regression/Modelo11_Completo.svg dist/
           Copy-Item examples/cartera-hombre dist/Cartera_Hombre -Recurse
-          $hash=(Get-FileHash dist/CutStudio_Setup_v0.9.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  CutStudio_Setup_v0.9.0.exe" | Set-Content dist/SHA256.txt
-          Compress-Archive -Path dist/* -DestinationPath CutStudio_EH721_v0.9.0_USB_Piloto.zip
+          $hash=(Get-FileHash dist/CutStudio_Setup_v0.10.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  CutStudio_Setup_v0.10.0.exe" | Set-Content dist/SHA256.txt
+          Compress-Archive -Path dist/* -DestinationPath CutStudio_EH721_v0.10.0_USB_Piloto.zip
           Compress-Archive -Path examples/cartera-hombre/* -DestinationPath Cartera_Hombre_Modelo.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: CutStudio-EH721-v0.9.0-Windows-USB
-          path: CutStudio_EH721_v0.9.0_USB_Piloto.zip
+          name: CutStudio-EH721-v0.10.0-Windows-USB
+          path: CutStudio_EH721_v0.10.0_USB_Piloto.zip
       - name: Publish pilot prerelease
-        if: github.ref == 'refs/heads/pilot/v0.9-geometry'
+        if: github.ref == 'refs/heads/pilot/v0.10-operations'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.9.0-pilot.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag CutStudio_EH721_v0.9.0_USB_Piloto.zip layout-preview.png regression-result.txt Cartera_Hombre_Modelo.zip docs/Manual_CutStudio_v0.9_Geometria.md --target $env:GITHUB_SHA --prerelease --title "CutStudio v0.9.0 USB piloto ($env:GITHUB_RUN_NUMBER)" --notes "Compilado y autopruebas Windows sin hardware. Geometría: superposición original/optimizada, desviación medida, duplicados exactos cíclicos e inversos, protección de cruces propios. Perfil USB experimental conservado. Pruebas simuladas sin hardware. No se confirma el búfer físico; validar por etapas con portabolígrafo. EXE no firmado. Verificar físicamente la versión nueva."
+          $tag = "v0.10.0-pilot.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag CutStudio_EH721_v0.10.0_USB_Piloto.zip layout-preview.png regression-result.txt Cartera_Hombre_Modelo.zip docs/Manual_CutStudio_v0.10_Operaciones.md --target $env:GITHUB_SHA --prerelease --title "CutStudio v0.10.0 USB piloto ($env:GITHUB_RUN_NUMBER)" --notes "Compilado y autopruebas Windows sin hardware. Operaciones por grupos/capas y colores, vista por operación y confirmación de herramienta. Conserva la geometría de v0.9. Los colores no autorizan corte automáticamente. Perfil USB experimental conservado. Pruebas simuladas sin hardware. No se confirma el búfer físico; validar por etapas con portabolígrafo. EXE no firmado. Verificar físicamente la versión nueva."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

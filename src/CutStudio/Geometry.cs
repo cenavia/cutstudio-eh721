@@ -12,8 +12,12 @@ using System.Windows.Media;
 namespace CutStudio {
  public sealed class Drawing {
   public readonly List<List<Point>> Paths=new List<List<Point>>();
+  public readonly List<PathInfo> Metadata=new List<PathInfo>();
+  public Rect? FixedBounds;
+  public void Add(List<Point> points,PathInfo info){Paths.Add(points);Metadata.Add(info);}
+  public PathInfo Info(int i)=>i<Metadata.Count?Metadata[i]:PathInfo.Trusted;
   public Rect Bounds {
-   get { if(Paths.Count==0) return Rect.Empty; var all=Paths.SelectMany(p=>p).ToArray(); return new Rect(new Point(all.Min(p=>p.X),all.Min(p=>p.Y)),new Point(all.Max(p=>p.X),all.Max(p=>p.Y))); }
+   get { if(FixedBounds.HasValue)return FixedBounds.Value;if(Paths.Count==0) return Rect.Empty; var all=Paths.SelectMany(p=>p).ToArray(); return new Rect(new Point(all.Min(p=>p.X),all.Min(p=>p.Y)),new Point(all.Max(p=>p.X),all.Max(p=>p.Y))); }
   }
  }
  public static class SvgReader {
@@ -73,23 +77,29 @@ namespace CutStudio {
     else throw new FormatException("preserveAspectRatio no admitido: "+ratio);
    } else if(v.Length!=0)throw new FormatException("viewBox no válido.");
    page.Scale(25.4/96,25.4/96);
-   var d=new Drawing(); Visit(root,page,d,true,"black","none",0);
+   var d=new Drawing(); Visit(root,page,d,true,"black","none",0,"",false);
    if(d.Paths.Count==0)throw new FormatException("El documento no contiene contornos vectoriales visibles.");
    return d;
   }
-  static void Visit(XmlElement e,Matrix parent,Drawing d,bool root,string fill,string stroke,int depth) {
+  static void Visit(XmlElement e,Matrix parent,Drawing d,bool root,string fill,string stroke,int depth,string layer,bool dashed) {
    if(depth>80)throw new FormatException("SVG demasiado anidado.");
    string tag=e.LocalName, display=Style(e,"display"),visibility=Style(e,"visibility"),opacity=Style(e,"opacity");
    if(display=="none"||visibility=="hidden"||visibility=="collapse"||opacity=="0")return;
    if(tag=="defs"||tag=="metadata"||tag=="title"||tag=="desc"||tag=="namedview")return;
    if(Style(e,"clip-path").Trim(' ')!=""&&Style(e,"clip-path")!="none"||Style(e,"mask")!=""&&Style(e,"mask")!="none"||Style(e,"filter")!=""&&Style(e,"filter")!="none")throw new FormatException("El dibujo usa recortes, máscaras o filtros. Simplifique a contornos antes de cortar.");
    string f=Style(e,"fill"),s=Style(e,"stroke"); if(f!=""&&f!="inherit")fill=f;if(s!=""&&s!="inherit")stroke=s;
+   string dash=Style(e,"stroke-dasharray");if(dash!="")dashed=!string.Equals(dash,"none",StringComparison.OrdinalIgnoreCase);
+   if(tag=="g"){
+    string label=e.GetAttribute("label","http://www.inkscape.org/namespaces/inkscape");if(label=="")label=e.GetAttribute("id");
+    if(label!="")layer=layer==""?label:layer+"/"+label;
+   }
    Matrix m=Transform(e.GetAttribute("transform"));m.Append(parent);
    if(tag=="g"||(tag=="svg"&&root)) {
-    foreach(XmlNode child in e.ChildNodes)if(child is XmlElement)Visit((XmlElement)child,m,d,false,fill,stroke,depth+1);return;
+    foreach(XmlNode child in e.ChildNodes)if(child is XmlElement)Visit((XmlElement)child,m,d,false,fill,stroke,depth+1,layer,dashed);return;
    }
    if(tag=="style")throw new FormatException("Estilos CSS externos o por clase no admitidos; guarde como SVG simple.");
    if(e.HasAttribute("class"))throw new FormatException("Clases CSS no admitidas; exporte como SVG simple.");
+   if(Operations.Infer(layer,dashed)==Operation.Referencia&&(tag=="text"||tag=="tspan"||tag=="image"))return;
    if(tag=="text"||tag=="tspan"||tag=="image"||tag=="use"||tag=="svg"||tag=="foreignObject")throw new FormatException("Objeto no admitido: "+tag+". Convierta texto y clones a curvas; retire imágenes.");
    string path;
    switch(tag) {
@@ -124,7 +134,7 @@ namespace CutStudio {
      if(double.IsNaN(p.X)||double.IsNaN(p.Y)||double.IsInfinity(p.X)||double.IsInfinity(p.Y)||Math.Abs(p.X)>100000||Math.Abs(p.Y)>100000)throw new FormatException("Coordenada fuera de rango.");
      if(clean.Count==0|| (p-clean[clean.Count-1]).Length>0.0001)clean.Add(p);
     }
-    if(clean.Count>1)d.Paths.Add(clean);
+    if(clean.Count>1)d.Add(clean,new PathInfo(layer==""?"Sin capa":layer,Operations.CanonicalColor(stroke!="none"?stroke:fill),dashed,Operations.Infer(layer,dashed)));
     if(d.Paths.Count>10000||d.Paths.Sum(q=>q.Count)>100000)throw new FormatException("Diseño demasiado complejo para esta versión.");
    }
   }
@@ -135,6 +145,7 @@ namespace CutStudio {
   public const int PilotMaxBytes=2048;
   public string Commands; public int OriginalBytes,OriginalNodes,Nodes,RemovedPaths,RetainedPaths; public double MaxDeviation; public bool Compact; public double Width,Height,Length; public int Bytes {get{return Encoding.ASCII.GetByteCount(Commands);}}
   public static Job Build(Drawing d,double width,double materialW,double materialH,double offset,double unitsX,double unitsY,bool mirror,bool invertY,int protocol=0,bool optimize=true,double tolerance=0,bool deduplicate=false) {
+   if(d.Paths.Count==0)throw new ArgumentException("No hay contornos para la operación.");
    var b=d.Bounds;if(b.IsEmpty)throw new ArgumentException("Sin geometría.");
    double original=Math.Max(b.Width,b.Height);if(original<=0)throw new ArgumentException("Geometría vacía.");
    double scale=b.Width>0?width/b.Width:width/original;
