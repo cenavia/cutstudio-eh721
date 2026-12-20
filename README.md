@@ -1,6 +1,12 @@
 # CutStudio EH721
 
-Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
+Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por USB directo o puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
+
+## Versión 0.6.0 — conexión USB automática
+
+[Descargar instalador v0.6.0](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.6.0-pilot.5/CutStudio_EH721_v0.6.0_USB_Piloto.zip) · [Guía paso a paso](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.6-autoconnect/docs/CutStudio-v0.6-Conexion.md).
+
+Detecta y comprueba automáticamente USBPRINT 0483:5750, reintenta el acceso, revoca la autorización al desconectar y no reanuda cortes automáticamente. Pruebas Windows de conexión simulada, geometría y UI aprobadas. Instalación independiente de v0.5; prueba física pendiente.
 
 ## Versión 0.5.0 — interfaz renovada
 
