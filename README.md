@@ -2,6 +2,12 @@
 
 Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar y enviar diseños de corte al plotter EH721 por USB directo o puerto COM. C# / .NET 10, WinForms y geometría WPF. No necesita Inkscape ni CorelDRAW instalados.
 
+## Versión 0.8.0 — USB extendido y optimización geométrica
+
+[Descargar instalador](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.8.0-pilot.7/CutStudio_EH721_v0.8.0_USB_Piloto.zip) · [Manual ASD-STE100 adaptado](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.8.0-pilot.7/Manual_CutStudio_v0.8_ASD-STE100.html) · [Molde de cartera](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.8.0-pilot.7/Cartera_Hombre_Modelo.zip).
+
+Perfiles USB persistentes con autorización ampliada por sesión, transmisión de comandos completos por bloques y pausas, progreso por bytes de Windows, optimización geométrica opcional y eliminación de contornos exactos duplicados. Prueba Windows simulada: cartera 486 contornos, 74310 bytes, 460 × 268 mm; bloques equivalentes, cancelación y progreso aprobados. El flujo de hasta 2048 bytes se conserva. No se ha validado el búfer ni el corte físico de los trabajos ampliados. Use portabolígrafo y aumente el tamaño gradualmente. No se incluyen todavía nesting ni selección de capas. Instalación independiente.
+
 ## Versión 0.7.0 — corrección del molde Modelo11
 
 [Descargar instalador v0.7.0](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.7.0-pilot.6/CutStudio_EH721_v0.7.0_USB_Piloto.zip) · [Guía](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.7-hpgl/docs/CutStudio-v0.7-HPGL.md) · [Resultados de regresión](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.7.0-pilot.6/regression-result.txt).
