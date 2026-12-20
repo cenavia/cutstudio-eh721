@@ -15,7 +15,7 @@ namespace CutStudio {
   [STAThread] static void Main(string[] args){if(args.Contains("--ci-self-test")){try{Installer.SelfTest();PlotterDiscovery.Scan();Environment.ExitCode=0;}catch(Exception ex){Console.Error.WriteLine(ex);Environment.ExitCode=1;}return;}Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Contains("--ci-connection-test")){try{MainForm.VerifyConnection();Environment.ExitCode=0;}catch(Exception ex){File.WriteAllText("connection-error.txt",ex.ToString());Environment.ExitCode=1;}return;}if(args.Contains("--ci-layout-test")){try{using var form=new MainForm(false);form.VerifyLayout();Environment.ExitCode=0;}catch(Exception ex){Console.Error.WriteLine(ex);try{File.WriteAllText("layout-error.txt",ex.ToString());}catch{}Environment.ExitCode=1;}return;}try{if(Installer.Handle(args))return;Application.Run(new MainForm());}catch(Exception e){MessageBox.Show(e.Message,"CutStudio",MessageBoxButtons.OK,MessageBoxIcon.Error);}}
  }
  sealed class Canvas:Panel {
-  public Job Current; public double MaterialW=630,MaterialH=500;
+  public Job Current; public bool ShowOriginal; public double MaterialW=630,MaterialH=500;
   public Canvas(){DoubleBuffered=true;BackColor=Color.FromArgb(225,234,234);Dock=DockStyle.Fill;AccessibleName="Vista previa del corte";}
   protected override void OnPaint(PaintEventArgs e){
    base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -27,6 +27,9 @@ namespace CutStudio {
     for(double i=step;i<MaterialH;i+=step)g.DrawLine(grid,x,y+(float)i*scale,x+w,y+(float)i*scale);
    }
    using(var pen=new Pen(Color.FromArgb(159,174,184)))g.DrawRectangle(pen,x,y,w,h);
+   if(Current!=null&&ShowOriginal){using(var originalPen=new Pen(Color.FromArgb(219,123,40),3f)){
+    g.SetClip(area);foreach(var p in Current.OriginalPaths){var points=p.Select(q=>new PointF(x+(float)q.X*scale,y+(float)q.Y*scale)).ToArray();if(points.Length>1)g.DrawLines(originalPen,points);}g.ResetClip();
+   }}
    if(Current!=null){using(var pen=new Pen(Color.FromArgb(5,116,93),1.8f)){
     g.SetClip(area);foreach(var p in Current.Paths){var result=p.Select(q=>new PointF(x+(float)q.X*scale,y+(float)q.Y*scale)).ToArray();if(result.Length>1)g.DrawLines(pen,result);}g.ResetClip();
    }}
@@ -48,6 +51,7 @@ namespace CutStudio {
   readonly NumericUpDown delayUsb=Number(1000,250,5000,0),tolerance=Number(0,0,0.25m,3);
   readonly CheckBox extendedUsb=new CheckBox{Text="Habilitar USB extendido (piloto)",AutoSize=true},deduplicate=new CheckBox{Text="Eliminar contornos idénticos",AutoSize=true};
   readonly Button saveProfile=new Button();
+  readonly CheckBox showOriginal=new CheckBox{Text="Superponer original (naranja)",AutoSize=true}; readonly Label geoReport=new Label();
   readonly Button send=new Button(),cancel=new Button(),import=new Button(),sample=new Button(),export=new Button(),proof=new Button(),convert=new Button(),refresh=new Button();
   readonly Label connection=new Label(); readonly Button probe=new Button(); readonly System.Windows.Forms.Timer detectionTimer=new System.Windows.Forms.Timer(); string probedKey=""; bool refreshing, targetSeen, scanFailed; string scanError="";
   readonly System.Windows.Forms.Timer deviceDebounce=new System.Windows.Forms.Timer(); readonly List<IntPtr> notifications=new List<IntPtr>();
@@ -60,7 +64,7 @@ namespace CutStudio {
   readonly Color Surface=Color.FromArgb(246,248,249), Border=Color.FromArgb(212,222,225);
   public MainForm(bool liveDetection=true,Func<(List<PlotterEndpoint> Items,bool TargetPresent)> discover=null,Action<PlotterEndpoint> usbProbe=null){
    this.liveDetection=liveDetection;this.discover=discover??PlotterDiscovery.Scan;this.usbProbe=usbProbe??UsbPlotter.Probe;
-   Text="CutStudio · EH721 · v0.8.0";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1120,720);MinimumSize=new Size(800,540);WindowState=FormWindowState.Maximized;
+   Text="CutStudio · EH721 · v0.9.0";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1120,720);MinimumSize=new Size(800,540);WindowState=FormWindowState.Maximized;
    Font=new Font("Segoe UI",10);AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;BackColor=Surface;
    try{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);}catch{}
    var top=Grid(3,1,Dark);top.Padding=new Padding(16,9,16,9);
@@ -109,9 +113,13 @@ namespace CutStudio {
    delayUsb.Value=profile.DelayMs;delayUsb.Increment=250;tolerance.Value=(decimal)profile.Tolerance;tolerance.Increment=0.025m;
    deduplicate.Checked=profile.Deduplicate;
    Full(extendedUsb,30);Field("Máximo trabajo (bytes)",maxUsb);Field("Bloque (bytes)",blockUsb);Field("Pausa USB (ms)",delayUsb);
-   Field("Tolerancia (mm)",tolerance);Full(deduplicate,30);
+
    ButtonStyle(saveProfile,"Guardar perfil",false);Full(saveProfile,39);
-   Full(new Label{Text="Piloto: USB extendido sin confirmación de búfer. Pruebe con portabolígrafo. Tolerancia 0 = geometría original.",ForeColor=Muted,TextAlign=ContentAlignment.TopLeft},78);
+   Full(new Label{Text="Piloto: USB extendido sin confirmación de búfer. Pruebe con portabolígrafo.",ForeColor=Muted,TextAlign=ContentAlignment.TopLeft},78);
+   sidebar=AddTab("Geometría");
+   Field("Tolerancia (mm)",tolerance);Full(deduplicate,30);Full(showOriginal,30);
+   geoReport.ForeColor=Muted;geoReport.TextAlign=ContentAlignment.TopLeft;Full(geoReport,105);
+   Full(new Label{Text="0 conserva nodos. Duplicados exactos incluyen contornos cerrados con otro inicio. Naranja: original. Verde: resultado.",ForeColor=Muted},76);
    body.Controls.Add(left,0,0);body.Controls.Add(tabs,1,0);
    var footer=Grid(2,1,Color.White);footer.Padding=new Padding(14,8,14,8);footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,398));
    var feedback=Grid(1,3,Color.White);feedback.Margin=new Padding(0,0,10,0);for(int i=0;i<3;i++)feedback.RowStyles.Add(new RowStyle(SizeType.Percent,100f/3));
@@ -138,6 +146,7 @@ namespace CutStudio {
    extendedUsb.CheckedChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};
    maxUsb.SelectedIndexChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};blockUsb.SelectedIndexChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};
    delayUsb.ValueChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};tolerance.ValueChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};deduplicate.CheckedChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};
+   showOriginal.CheckedChanged+=(s,e)=>{canvas.ShowOriginal=showOriginal.Checked;canvas.Invalidate();};
    saveProfile.Click+=(s,e)=>{try{CurrentProfile().Save();status.Text="Perfil guardado. USB extendido requiere activación por sesión.";Record(status.Text);}catch(Exception ex){status.Text=ex.Message;}};
    confirmed.CheckedChanged+=(s,e)=>Buttons();large.CheckedChanged+=(s,e)=>Buttons();protocol.SelectedIndexChanged+=(s,e)=>{if(protocol.SelectedIndex==2){unitX.Value=39.370m;unitY.Value=39.370m;}else{unitX.Value=40;unitY.Value=40;}confirmed.Checked=false;UpdateJob();};
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("Espere a que termine la importación o cancele el envío local. La máquina puede conservar datos en su buffer.");}};
@@ -182,7 +191,8 @@ namespace CutStudio {
     tabs.SelectedIndex=1;Application.DoEvents();Inside(width);Inside(materialW);Inside(unitY);
     tabs.SelectedIndex=2;Application.DoEvents();Inside(verifyCdr);Inside(convert);
     tabs.SelectedIndex=3;Application.DoEvents();Inside(copyLog);Inside(log);
-    tabs.SelectedIndex=4;Application.DoEvents();Inside(extendedUsb);Inside(maxUsb);Inside(tolerance);
+    tabs.SelectedIndex=4;Application.DoEvents();Inside(extendedUsb);Inside(maxUsb);
+    tabs.SelectedIndex=5;Application.DoEvents();Inside(tolerance);Inside(showOriginal);Inside(geoReport);
    }
    tabs.SelectedIndex=1;Application.DoEvents();using(var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height)){DrawToBitmap(bitmap,new Rectangle(Point.Empty,ClientSize));bitmap.Save("layout-preview.png",System.Drawing.Imaging.ImageFormat.Png);}
    if(Icon==null)throw new InvalidOperationException("Icono no disponible.");
@@ -296,6 +306,7 @@ namespace CutStudio {
    if(drawing!=null)try{job=Job.Build(drawing,(double)width.Value,(double)materialW.Value,(double)materialH.Value,(double)margin.Value,(double)unitX.Value,(double)unitY.Value,mirror.Checked,invert.Checked,protocol.SelectedIndex,true,(double)tolerance.Value,deduplicate.Checked);
     metrics.Text=string.Format("Tamaño: {0:0.00} × {1:0.00} mm   |   {2} contornos   |   {3:0.0} mm de corte   |   {4} bytes",job.Width,job.Height,job.Paths.Count,job.Length,job.Bytes);status.Text=$"Nodos {job.OriginalNodes} → {job.Nodes}; duplicados {job.RemovedPaths}. "+(job.Compact?$"HP-GL {job.OriginalBytes} → {job.Bytes} B.":"Vista previa lista.");
    }catch(Exception ex){metrics.Text="Trabajo inválido: "+ex.Message;status.Text="Envío bloqueado.";}
+   geoReport.Text=job==null?"Sin trabajo válido.":$"Nodos: {job.OriginalNodes} → {job.Nodes}\nDuplicados: {job.RemovedPaths}\nDesviación máx.: {job.MaxDeviation:0.0000} mm\nContornos protegidos: {job.RetainedPaths}";
    canvas.Current=job;canvas.Invalidate();Buttons();
   }
   UsbProfile CurrentProfile()=>new UsbProfile{MaxBytes=(int)(maxUsb.SelectedItem??16384),BlockBytes=(int)(blockUsb.SelectedItem??512),DelayMs=(int)delayUsb.Value,Tolerance=(double)tolerance.Value,Deduplicate=deduplicate.Checked};

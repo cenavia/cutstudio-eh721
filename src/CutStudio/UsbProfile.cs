@@ -13,7 +13,7 @@ namespace CutStudio {
   public bool Deduplicate {get;set;}=false;
   public static readonly int[] Limits={2048,16384,65536,262144,500000};
   public static readonly int[] Blocks={128,256,512,1024,2048};
-  static string PathName=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CutStudioEH721-v08","usb-profile.json");
+  static string PathName=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CutStudioEH721-v09","usb-profile.json");
   public bool Valid=>Array.IndexOf(Limits,MaxBytes)>=0&&Array.IndexOf(Blocks,BlockBytes)>=0&&DelayMs>=250&&DelayMs<=5000&&Tolerance>=0&&Tolerance<=0.25;
   public static UsbProfile Load(){try{var p=JsonSerializer.Deserialize<UsbProfile>(File.ReadAllText(PathName));if(p!=null&&p.Valid)return p;}catch{}return new UsbProfile();}
   public void Save(){if(!Valid)throw new ArgumentException("Perfil inválido.");Directory.CreateDirectory(Path.GetDirectoryName(PathName));File.WriteAllText(PathName,JsonSerializer.Serialize(this));}

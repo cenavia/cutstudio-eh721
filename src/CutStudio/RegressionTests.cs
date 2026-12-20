@@ -52,6 +52,9 @@ namespace CutStudio {
    var complex=new Drawing();var points=new List<System.Windows.Point>();for(int i=0;i<=100;i++)points.Add(new System.Windows.Point(i,0));points.Add(new System.Windows.Point(100,20));points.Add(new System.Windows.Point(0,20));points.Add(new System.Windows.Point(0,0));complex.Paths.Add(points);complex.Paths.Add(points.ToList());
    var opt=Job.Build(complex,100,630,500,10,40,40,false,true,1,true,0.05,true);
    if(opt.Paths.Count!=1||opt.Nodes>=opt.OriginalNodes||opt.RemovedPaths!=1||opt.Paths[0][0]!=opt.Paths[0][^1]||opt.Width!=100||opt.Height!=20)throw new Exception("Optimización inválida.");
+   var rotated=points.Skip(12).Take(points.Count-13).Concat(points.Take(12)).ToList();rotated.Add(rotated[0]);
+   if(PathOptimizer.ExactKey(points)!=PathOptimizer.ExactKey(rotated)||PathOptimizer.ExactKey(points)!=PathOptimizer.ExactKey(rotated.AsEnumerable().Reverse().ToList())||opt.MaxDeviation>0.050001)throw new Exception("Duplicados cíclicos o desviación inválida.");
+   records.Add($"Geometría: duplicados cíclicos e inversos verificados, desviación máxima {opt.MaxDeviation:F5} mm.");
    records.Add($"Cartera: {wallet.Paths.Count} contornos, {wallet.Bytes} bytes, 460 x 268 mm. Bloques conservan comandos; cancelación y progreso simulados.");
    records.Add($"Optimización: {opt.OriginalNodes} -> {opt.Nodes} nodos; {opt.RemovedPaths} duplicado exacto eliminado.");
    if(Environment.GetCommandLineArgs().Contains("--ci-self-test"))File.WriteAllLines("regression-result.txt",records);

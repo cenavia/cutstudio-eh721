@@ -8,7 +8,7 @@
     <ApplicationIcon>Assets/CutStudio.ico</ApplicationIcon>
     <RootNamespace>CutStudio</RootNamespace>
     <AssemblyName>CutStudio</AssemblyName>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <PublishSingleFile>true</PublishSingleFile>
