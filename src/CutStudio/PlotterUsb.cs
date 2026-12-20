@@ -96,11 +96,15 @@ namespace CutStudio {
    return file;
   }
   public static void Probe(PlotterEndpoint e){using var file=Open(e);}
-  public static void Send(PlotterEndpoint e,Job job,CancellationToken token,Action<int> report){
-   var bytes=Encoding.ASCII.GetBytes(job.Commands);
-   if(bytes.Length==0||bytes.Length>Job.PilotMaxBytes)throw new InvalidOperationException("USB piloto: máximo 2048 bytes.");
+  public static void Send(PlotterEndpoint e,Job job,CancellationToken token,Action<int> report,UsbProfile profile=null,bool extended=false){
+   profile??=new UsbProfile();
+   if(!profile.Valid)throw new InvalidOperationException("Perfil USB inválido.");
+   var blocks=UsbBlockPlan.Create(job.Commands,extended?profile.MaxBytes:Job.PilotMaxBytes,profile.BlockBytes,extended);
    token.ThrowIfCancellationRequested();
    using var file=Open(e);
+   UsbBlockPlan.Execute(blocks,profile.DelayMs,token,bytes=>WriteBlock(file,bytes,token),report);
+  }
+  static void WriteBlock(SafeFileHandle file,byte[] bytes,CancellationToken token){
    using var done=new EventWaitHandle(false,EventResetMode.ManualReset);
    var mem=Marshal.AllocHGlobal(Marshal.SizeOf<Overlap>());var pin=GCHandle.Alloc(bytes,GCHandleType.Pinned);
    try{
@@ -125,7 +129,7 @@ namespace CutStudio {
      if(!GetOverlappedResult(file,mem,out uint sent,false))throw new Win32Exception(Marshal.GetLastWin32Error());
      if(sent!=bytes.Length)throw new IOException("Envío USB parcial: "+sent+" bytes.");
     }
-    report(100);
+
    }finally{pin.Free();Marshal.FreeHGlobal(mem);}
   }
  }

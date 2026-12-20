@@ -132,16 +132,20 @@ namespace CutStudio {
  public sealed class Job {
   public readonly List<List<Point>> Paths=new List<List<Point>>();
   public const int PilotMaxBytes=2048;
-  public string Commands; public int OriginalBytes; public bool Compact; public double Width,Height,Length; public int Bytes {get{return Encoding.ASCII.GetByteCount(Commands);}}
-  public static Job Build(Drawing d,double width,double materialW,double materialH,double offset,double unitsX,double unitsY,bool mirror,bool invertY,int protocol=0,bool optimize=true) {
+  public string Commands; public int OriginalBytes,OriginalNodes,Nodes,RemovedPaths; public bool Compact; public double Width,Height,Length; public int Bytes {get{return Encoding.ASCII.GetByteCount(Commands);}}
+  public static Job Build(Drawing d,double width,double materialW,double materialH,double offset,double unitsX,double unitsY,bool mirror,bool invertY,int protocol=0,bool optimize=true,double tolerance=0,bool deduplicate=false) {
    var b=d.Bounds;if(b.IsEmpty)throw new ArgumentException("Sin geometría.");
    double original=Math.Max(b.Width,b.Height);if(original<=0)throw new ArgumentException("Geometría vacía.");
    double scale=b.Width>0?width/b.Width:width/original;
    if(scale<=0||width<=0||unitsX<=0||unitsY<=0)throw new ArgumentException("Escala inválida.");
    var j=new Job{Width=b.Width*scale,Height=b.Height*scale};
    if(j.Width+2*offset>materialW+0.00001||j.Height+2*offset>materialH+0.00001)throw new ArgumentException("El diseño excede el material o sus márgenes.");
+   if(tolerance<0||tolerance>0.25||double.IsNaN(tolerance))throw new ArgumentException("Tolerancia inválida.");
+   var seen=new HashSet<string>();
    foreach(var path in d.Paths){
-    var next=path.Select(p=>new Point(offset+(mirror?b.Right-p.X:p.X-b.Left)*scale,offset+(invertY?b.Bottom-p.Y:p.Y-b.Top)*scale)).ToList();j.Paths.Add(next);
+    var next=path.Select(p=>new Point(offset+(mirror?b.Right-p.X:p.X-b.Left)*scale,offset+(invertY?b.Bottom-p.Y:p.Y-b.Top)*scale)).ToList();j.OriginalNodes+=next.Count;
+    if(deduplicate&&!seen.Add(PathOptimizer.ExactKey(next))){j.RemovedPaths++;continue;}
+    next=PathOptimizer.Simplify(next,tolerance);j.Nodes+=next.Count;j.Paths.Add(next);
    }
    // Los interiores pequeños se procesan antes de los exteriores grandes; no reorienta los contornos.
    j.Paths.Sort((a,c)=>Area(a).CompareTo(Area(c)));

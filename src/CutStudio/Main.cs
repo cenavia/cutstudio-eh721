@@ -44,6 +44,10 @@ namespace CutStudio {
   readonly NumericUpDown width=Number(50,0.1m,10000,2),materialW=Number(630,10,630,1),materialH=Number(500,10,10000,1),margin=Number(10,0,100,1),unitX=Number(40,1,200,3),unitY=Number(40,1,200,3);
   readonly CheckBox mirror=new CheckBox{Text="Espejo X",AutoSize=true},invert=new CheckBox{Text="Invertir eje Y",AutoSize=true,Checked=true},confirmed=new CheckBox{Text="Confirmé puerto, origen y escala",AutoSize=true},large=new CheckBox{Text="Permitir envío > 2 KB (avanzado)",AutoSize=true};
   readonly ComboBox ports=new ComboBox(),baud=new ComboBox(),flow=new ComboBox(),protocol=new ComboBox();
+  readonly ComboBox maxUsb=new ComboBox(),blockUsb=new ComboBox();
+  readonly NumericUpDown delayUsb=Number(1000,250,5000,0),tolerance=Number(0,0,0.25m,3);
+  readonly CheckBox extendedUsb=new CheckBox{Text="Habilitar USB extendido (piloto)",AutoSize=true},deduplicate=new CheckBox{Text="Eliminar contornos idénticos",AutoSize=true};
+  readonly Button saveProfile=new Button();
   readonly Button send=new Button(),cancel=new Button(),import=new Button(),sample=new Button(),export=new Button(),proof=new Button(),convert=new Button(),refresh=new Button();
   readonly Label connection=new Label(); readonly Button probe=new Button(); readonly System.Windows.Forms.Timer detectionTimer=new System.Windows.Forms.Timer(); string probedKey=""; bool refreshing, targetSeen, scanFailed; string scanError="";
   readonly System.Windows.Forms.Timer deviceDebounce=new System.Windows.Forms.Timer(); readonly List<IntPtr> notifications=new List<IntPtr>();
@@ -56,7 +60,7 @@ namespace CutStudio {
   readonly Color Surface=Color.FromArgb(246,248,249), Border=Color.FromArgb(212,222,225);
   public MainForm(bool liveDetection=true,Func<(List<PlotterEndpoint> Items,bool TargetPresent)> discover=null,Action<PlotterEndpoint> usbProbe=null){
    this.liveDetection=liveDetection;this.discover=discover??PlotterDiscovery.Scan;this.usbProbe=usbProbe??UsbPlotter.Probe;
-   Text="CutStudio · EH721 · v0.7.0";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1120,720);MinimumSize=new Size(800,540);WindowState=FormWindowState.Maximized;
+   Text="CutStudio · EH721 · v0.8.0";StartPosition=FormStartPosition.CenterScreen;Size=new Size(1120,720);MinimumSize=new Size(800,540);WindowState=FormWindowState.Maximized;
    Font=new Font("Segoe UI",10);AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;BackColor=Surface;
    try{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);}catch{}
    var top=Grid(3,1,Dark);top.Padding=new Padding(16,9,16,9);
@@ -98,6 +102,16 @@ namespace CutStudio {
    var logLayout=Grid(1,2,Color.White);logLayout.Padding=new Padding(10);
    logLayout.RowStyles.Add(new RowStyle(SizeType.Absolute,40));logLayout.RowStyles.Add(new RowStyle(SizeType.Percent,100));ButtonStyle(copyLog,"Copiar registro",false);copyLog.Click+=(s,e)=>{if(log.TextLength>0)try{Clipboard.SetText(log.Text);}catch(Exception ex){MessageBox.Show(ex.Message);}};
    log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Both;log.WordWrap=false;log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",9);log.Margin=new Padding(0,5,0,0);logLayout.Controls.Add(copyLog,0,0);logLayout.Controls.Add(log,0,1);logPage.Controls.Add(logLayout);
+   sidebar=AddTab("USB");
+   var profile=liveDetection?UsbProfile.Load():new UsbProfile();
+   Combo(maxUsb);maxUsb.Items.AddRange(UsbProfile.Limits.Cast<object>().ToArray());maxUsb.SelectedItem=profile.MaxBytes;
+   Combo(blockUsb);blockUsb.Items.AddRange(UsbProfile.Blocks.Cast<object>().ToArray());blockUsb.SelectedItem=profile.BlockBytes;
+   delayUsb.Value=profile.DelayMs;delayUsb.Increment=250;tolerance.Value=(decimal)profile.Tolerance;tolerance.Increment=0.025m;
+   deduplicate.Checked=profile.Deduplicate;
+   Full(extendedUsb,30);Field("Máximo trabajo (bytes)",maxUsb);Field("Bloque (bytes)",blockUsb);Field("Pausa USB (ms)",delayUsb);
+   Field("Tolerancia (mm)",tolerance);Full(deduplicate,30);
+   ButtonStyle(saveProfile,"Guardar perfil",false);Full(saveProfile,39);
+   Full(new Label{Text="Piloto: USB extendido sin confirmación de búfer. Pruebe con portabolígrafo. Tolerancia 0 = geometría original.",ForeColor=Muted,TextAlign=ContentAlignment.TopLeft},78);
    body.Controls.Add(left,0,0);body.Controls.Add(tabs,1,0);
    var footer=Grid(2,1,Color.White);footer.Padding=new Padding(14,8,14,8);footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,398));
    var feedback=Grid(1,3,Color.White);feedback.Margin=new Padding(0,0,10,0);for(int i=0;i<3;i++)feedback.RowStyles.Add(new RowStyle(SizeType.Percent,100f/3));
@@ -121,6 +135,10 @@ namespace CutStudio {
    foreach(var n in new[]{width,materialW,materialH,margin,unitX,unitY})n.ValueChanged+=(s,e)=>{if(!changing){confirmed.Checked=false;UpdateJob();}};
    mirror.CheckedChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};invert.CheckedChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};
    ports.SelectedIndexChanged+=(s,e)=>{if(!refreshing)InvalidateProbe();};baud.SelectedIndexChanged+=(s,e)=>InvalidateProbe();flow.SelectedIndexChanged+=(s,e)=>InvalidateProbe();
+   extendedUsb.CheckedChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};
+   maxUsb.SelectedIndexChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};blockUsb.SelectedIndexChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};
+   delayUsb.ValueChanged+=(s,e)=>{confirmed.Checked=false;Buttons();};tolerance.ValueChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};deduplicate.CheckedChanged+=(s,e)=>{confirmed.Checked=false;UpdateJob();};
+   saveProfile.Click+=(s,e)=>{try{CurrentProfile().Save();status.Text="Perfil guardado. USB extendido requiere activación por sesión.";Record(status.Text);}catch(Exception ex){status.Text=ex.Message;}};
    confirmed.CheckedChanged+=(s,e)=>Buttons();large.CheckedChanged+=(s,e)=>Buttons();protocol.SelectedIndexChanged+=(s,e)=>{if(protocol.SelectedIndex==2){unitX.Value=39.370m;unitY.Value=39.370m;}else{unitX.Value=40;unitY.Value=40;}confirmed.Checked=false;UpdateJob();};
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("Espere a que termine la importación o cancele el envío local. La máquina puede conservar datos en su buffer.");}};
    UpdateConverter();Buttons();
@@ -148,6 +166,8 @@ namespace CutStudio {
    var excessive=new Drawing();var zigzag=new List<P>();for(int i=0;i<1000;i++)zigzag.Add(new P(i%2==0?0:100,i%400));excessive.Paths.Add(zigzag);
    form.LoadDrawing(excessive,"Trabajo grande");form.confirmed.Checked=true;
    Require(form.job!=null&&form.job.Bytes>Job.PilotMaxBytes&&!form.send.Enabled&&form.sendReason.Text.Contains("Límite USB"),"Trabajo mayor al límite debe bloquearse con motivo visible.");
+   form.extendedUsb.Checked=true;form.maxUsb.SelectedItem=500000;form.confirmed.Checked=true;Require(form.send.Enabled,"Perfil ampliado debe habilitar HP-GL válido.");
+   form.extendedUsb.Checked=false;Require(!form.send.Enabled&&!form.confirmed.Checked,"Desactivar piloto debe revocar autorización.");
    form.LoadSample();
    form.confirmed.Checked=true;form.OnTargetChange(true);Require(!form.send.Enabled&&!form.confirmed.Checked,"La retirada invalida inmediatamente incluso con la misma ruta.");
    form.Close();
@@ -162,6 +182,7 @@ namespace CutStudio {
     tabs.SelectedIndex=1;Application.DoEvents();Inside(width);Inside(materialW);Inside(unitY);
     tabs.SelectedIndex=2;Application.DoEvents();Inside(verifyCdr);Inside(convert);
     tabs.SelectedIndex=3;Application.DoEvents();Inside(copyLog);Inside(log);
+    tabs.SelectedIndex=4;Application.DoEvents();Inside(extendedUsb);Inside(maxUsb);Inside(tolerance);
    }
    tabs.SelectedIndex=1;Application.DoEvents();using(var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height)){DrawToBitmap(bitmap,new Rectangle(Point.Empty,ClientSize));bitmap.Save("layout-preview.png",System.Drawing.Imaging.ImageFormat.Png);}
    if(Icon==null)throw new InvalidOperationException("Icono no disponible.");
@@ -272,11 +293,12 @@ namespace CutStudio {
   void LoadDrawing(Drawing d,string name){drawing=d;fileLabel.Text=name;changing=true;double w=d.Bounds.Width>0?d.Bounds.Width:d.Bounds.Height;width.Value=Math.Max(width.Minimum,Math.Min(width.Maximum,(decimal)w));changing=false;confirmed.Checked=false;UpdateJob();}
   void UpdateJob(){
    job=null;canvas.MaterialW=(double)materialW.Value;canvas.MaterialH=(double)materialH.Value;
-   if(drawing!=null)try{job=Job.Build(drawing,(double)width.Value,(double)materialW.Value,(double)materialH.Value,(double)margin.Value,(double)unitX.Value,(double)unitY.Value,mirror.Checked,invert.Checked,protocol.SelectedIndex);
-    metrics.Text=string.Format("Tamaño: {0:0.00} × {1:0.00} mm   |   {2} contornos   |   {3:0.0} mm de corte   |   {4} bytes",job.Width,job.Height,job.Paths.Count,job.Length,job.Bytes);status.Text=job.Compact?$"HP-GL compacto: {job.OriginalBytes} → {job.Bytes} bytes. Geometría intacta.":"Vista previa lista. No se envió ningún comando.";
+   if(drawing!=null)try{job=Job.Build(drawing,(double)width.Value,(double)materialW.Value,(double)materialH.Value,(double)margin.Value,(double)unitX.Value,(double)unitY.Value,mirror.Checked,invert.Checked,protocol.SelectedIndex,true,(double)tolerance.Value,deduplicate.Checked);
+    metrics.Text=string.Format("Tamaño: {0:0.00} × {1:0.00} mm   |   {2} contornos   |   {3:0.0} mm de corte   |   {4} bytes",job.Width,job.Height,job.Paths.Count,job.Length,job.Bytes);status.Text=$"Nodos {job.OriginalNodes} → {job.Nodes}; duplicados {job.RemovedPaths}. "+(job.Compact?$"HP-GL {job.OriginalBytes} → {job.Bytes} B.":"Vista previa lista.");
    }catch(Exception ex){metrics.Text="Trabajo inválido: "+ex.Message;status.Text="Envío bloqueado.";}
    canvas.Current=job;canvas.Invalidate();Buttons();
   }
+  UsbProfile CurrentProfile()=>new UsbProfile{MaxBytes=(int)(maxUsb.SelectedItem??16384),BlockBytes=(int)(blockUsb.SelectedItem??512),DelayMs=(int)delayUsb.Value,Tolerance=(double)tolerance.Value,Deduplicate=deduplicate.Checked};
   string SendBlockReason(){
    var e=Selected;
    if(busy)return "Operación en curso.";
@@ -285,7 +307,11 @@ namespace CutStudio {
    if(e==null)return "Conecte el plotter.";
    if(probedKey!=e.Key)return "Acceso al plotter no comprobado.";
    if(protocol.SelectedIndex==2&&!e.Usb)return "DMPL solo está habilitado para USB.";
-   if(job.Bytes>Job.PilotMaxBytes&&(e.Usb||!large.Checked))return $"Límite {(e.Usb?"USB":"COM")}: {job.Bytes} / {Job.PilotMaxBytes} bytes.";
+   if(e.Usb&&job.Bytes>Job.PilotMaxBytes){
+    if(protocol.SelectedIndex==2||!extendedUsb.Checked)return $"Límite USB: {job.Bytes} / {Job.PilotMaxBytes} bytes. Consulte USB.";
+    var profile=CurrentProfile();if(job.Bytes>profile.MaxBytes)return $"Límite USB: {job.Bytes} / {profile.MaxBytes} bytes.";
+   }
+   if(!e.Usb&&job.Bytes>Job.PilotMaxBytes&&!large.Checked)return $"Límite COM: {job.Bytes} / {Job.PilotMaxBytes} bytes.";
    if(!confirmed.Checked)return "Confirme origen, escala y dispositivo.";
    return "";
   }
@@ -296,6 +322,7 @@ namespace CutStudio {
    sendReason.ForeColor=send.Enabled?Accent:Color.DarkGoldenrod;
    cancel.Enabled=sending!=null&&!sending.IsCancellationRequested;
    foreach(Control c in new Control[]{width,materialW,materialH,margin,unitX,unitY,mirror,invert,ports,baud,flow,protocol,confirmed,large})c.Enabled=!busy;
+   foreach(Control c in new Control[]{extendedUsb,maxUsb,blockUsb,delayUsb,tolerance,deduplicate,saveProfile})c.Enabled=!busy;
    baud.Enabled=flow.Enabled=!busy&&endpoint!=null&&!endpoint.Usb;large.Enabled=!busy&&endpoint!=null&&!endpoint.Usb;confirmed.Enabled=!busy&&endpoint!=null&&probedKey==endpoint.Key;
   }
   void Export(){if(job==null)return;using(var dlg=new SaveFileDialog{Filter="Comandos de plotter / PLT|*.plt",FileName="corte.plt"})if(dlg.ShowDialog()==DialogResult.OK)try{File.WriteAllText(dlg.FileName,job.Commands,System.Text.Encoding.ASCII);status.Text="PLT exportado; no enviado al plotter.";}catch(Exception ex){MessageBox.Show(ex.Message);}}
@@ -309,13 +336,15 @@ namespace CutStudio {
   }
   async Task Send(){
    RefreshPorts();var endpoint=Selected;if(SendBlockReason().Length!=0)return;
-   long authorizationEpoch=connectionEpoch;Job authorizedJob=job;
-   var answer=MessageBox.Show("Se moverá físicamente el plotter.\n\nCompruebe que usa portabolígrafo o que la cuchilla está retirada durante la calibración; material sujeto, origen configurado, velocidad y presión desde el panel, sin personas ni objetos en la trayectoria.\n\nCancelar el envío NO garantiza detener la máquina. Tenga disponible el control físico.\n\nProtocolo: "+protocol.Text+(job.Compact?" (compacto: múltiples coordenadas por comando; primera prueba con portabolígrafo).":"")+". La inicialización puede cambiar el origen o los ajustes del equipo.\n\n¿Enviar este trabajo de "+job.Bytes+" bytes a "+ports.Text+"?","Confirmar movimiento",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+   long authorizationEpoch=connectionEpoch;Job authorizedJob=job;UsbProfile activeProfile=CurrentProfile();bool extended=endpoint.Usb&&job.Bytes>Job.PilotMaxBytes&&extendedUsb.Checked;
+   if(extended&&MessageBox.Show("USB extendido experimental. Windows confirma escritura, no disponibilidad del búfer ni corte terminado. Use portabolígrafo o cuchilla retirada en la primera prueba. Si hay movimientos incorrectos, detenga físicamente el equipo. No se reintenta automáticamente. ¿Autoriza la prueba por bloques?","Prueba USB extendida",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   if(SendBlockReason().Length!=0||authorizationEpoch!=connectionEpoch||job!=authorizedJob)return;
+   var answer=MessageBox.Show("Se moverá físicamente el plotter.\n\nCompruebe que usa portabolígrafo o que la cuchilla está retirada durante la calibración; material sujeto, origen configurado, velocidad y presión desde el panel, sin personas ni objetos en la trayectoria.\n\nCancelar el envío NO garantiza detener la máquina. Tenga disponible el control físico.\n\nOptimización geométrica: "+(tolerance.Value>0||deduplicate.Checked?"activa; revise el contorno.":"desactivada.")+".\nProtocolo: "+protocol.Text+(job.Compact?" (compacto: múltiples coordenadas por comando; primera prueba con portabolígrafo).":"")+". La inicialización puede cambiar el origen o los ajustes del equipo.\n\n¿Enviar este trabajo de "+job.Bytes+" bytes a "+ports.Text+"?","Confirmar movimiento",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
    if(answer!=DialogResult.Yes)return;
    RefreshPorts();if(SendBlockReason().Length!=0||authorizationEpoch!=connectionEpoch||Selected?.Key!=endpoint.Key||job!=authorizedJob){status.Text="Conexión o trabajo cambiado. Revise y confirme de nuevo.";return;}
    Job current=job;string port=endpoint.Path;int rate=int.Parse(baud.Text);Handshake handshake=new[]{Handshake.None,Handshake.XOnXOff,Handshake.RequestToSend,Handshake.RequestToSendXOnXOff}[flow.SelectedIndex];sending=new CancellationTokenSource();var token=sending.Token;
    var report=new Progress<int>(v=>progress.Value=Math.Min(100,Math.Max(0,v)));busy=true;progress.Value=0;Buttons();status.Text="Transmitiendo por "+endpoint.Name+"...";lastResult.Text="Último envío: en curso.";lastResult.ForeColor=Muted;Record("Envío "+protocol.Text+" / "+endpoint.Name+" / "+current.Bytes+" bytes");Record("Comandos (máx. 2048 caracteres): "+current.Commands.Substring(0,Math.Min(2048,current.Commands.Length)).Replace("\r","\\r").Replace("\n","\\n"));
-   try{await Task.Run(()=>{if(!PlotterDiscovery.Scan().Items.Any(x=>x.Key==endpoint.Key))throw new IOException("El dispositivo se desconectó.");Action<int> update=v=>((IProgress<int>)report).Report(v);if(endpoint.Usb)UsbPlotter.Send(endpoint,current,token,update);else Device.Send(port,rate,handshake,current,token,update);});status.Text="Windows finalizó la escritura; verifique el movimiento físico.";lastResult.Text="Último envío: "+current.Bytes+" bytes aceptados por Windows. Corte NO confirmado.";lastResult.ForeColor=Color.DarkGoldenrod;Record(lastResult.Text);}
+   try{await Task.Run(()=>{if(!PlotterDiscovery.Scan().Items.Any(x=>x.Key==endpoint.Key))throw new IOException("El dispositivo se desconectó.");Action<int> update=v=>((IProgress<int>)report).Report(v);if(endpoint.Usb)UsbPlotter.Send(endpoint,current,token,update,activeProfile,extended);else Device.Send(port,rate,handshake,current,token,update);});status.Text="Windows finalizó la escritura; verifique el movimiento físico.";lastResult.Text="Último envío: "+current.Bytes+" bytes aceptados por Windows. Corte NO confirmado.";lastResult.ForeColor=Color.DarkGoldenrod;Record(lastResult.Text);}
    catch(OperationCanceledException){probedKey="";ConnectionStatus();status.Text="Envío cancelado localmente; inspeccione la máquina y su buffer.";lastResult.Text="Último envío: cancelación local; movimiento desconocido.";Record(lastResult.Text);}
    catch(Exception ex){status.Text="Transmisión fallida; pueden quedar comandos en el dispositivo.";lastResult.Text="Último envío: error — "+ex.Message;lastResult.ForeColor=Color.Firebrick;Record(lastResult.Text);probedKey="";ConnectionStatus();MessageBox.Show(ex.Message,"Error de comunicación",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
    finally{sending.Dispose();sending=null;busy=false;confirmed.Checked=false;RefreshPorts();if(liveDetection&&pendingDeviceChange){deviceDebounce.Stop();deviceDebounce.Start();}}

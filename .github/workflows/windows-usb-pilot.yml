@@ -1,7 +1,7 @@
 name: Windows USB pilot
 on:
   push:
-    branches: ['pilot/v0.7-hpgl']
+    branches: ['pilot/v0.8-production']
   workflow_dispatch:
 permissions:
   contents: write
@@ -40,21 +40,23 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item publish/CutStudio.exe dist/CutStudio_Setup_v0.7.0.exe
-          Copy-Item docs/CutStudio-v0.7-HPGL.md dist/
-          $hash=(Get-FileHash dist/CutStudio_Setup_v0.7.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  CutStudio_Setup_v0.7.0.exe" | Set-Content dist/SHA256.txt
-          Compress-Archive -Path dist/* -DestinationPath CutStudio_EH721_v0.7.0_USB_Piloto.zip
+          Copy-Item publish/CutStudio.exe dist/CutStudio_Setup_v0.8.0.exe
+          Copy-Item docs/Manual_CutStudio_v0.8_ASD-STE100.* dist/
+          Copy-Item examples/cartera-hombre dist/Cartera_Hombre -Recurse
+          $hash=(Get-FileHash dist/CutStudio_Setup_v0.8.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  CutStudio_Setup_v0.8.0.exe" | Set-Content dist/SHA256.txt
+          Compress-Archive -Path dist/* -DestinationPath CutStudio_EH721_v0.8.0_USB_Piloto.zip
+          Compress-Archive -Path examples/cartera-hombre/* -DestinationPath Cartera_Hombre_Modelo.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: CutStudio-EH721-v0.7.0-Windows-USB
-          path: CutStudio_EH721_v0.7.0_USB_Piloto.zip
+          name: CutStudio-EH721-v0.8.0-Windows-USB
+          path: CutStudio_EH721_v0.8.0_USB_Piloto.zip
       - name: Publish pilot prerelease
-        if: github.ref == 'refs/heads/pilot/v0.7-hpgl'
+        if: github.ref == 'refs/heads/pilot/v0.8-production'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.7.0-pilot.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag CutStudio_EH721_v0.7.0_USB_Piloto.zip layout-preview.png regression-result.txt --target $env:GITHUB_SHA --prerelease --title "CutStudio v0.7.0 USB piloto ($env:GITHUB_RUN_NUMBER)" --notes "Compilado y autopruebas Windows sin hardware. HP-GL compacto para trabajos que exceden 2048 bytes, comprobación de equivalencia de coordenadas del Modelo11 y bloqueo visible del tamaño. Límite físico piloto conservado; detección USB automática v0.6 conservada. Prueba física de comandos compactos pendiente. EXE no firmado. Verificar físicamente la versión nueva."
+          $tag = "v0.8.0-pilot.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag CutStudio_EH721_v0.8.0_USB_Piloto.zip layout-preview.png regression-result.txt Cartera_Hombre_Modelo.zip docs/Manual_CutStudio_v0.8_ASD-STE100.html --target $env:GITHUB_SHA --prerelease --title "CutStudio v0.8.0 USB piloto ($env:GITHUB_RUN_NUMBER)" --notes "Compilado y autopruebas Windows sin hardware. Perfil USB extendido experimental configurable, bloques HP-GL completos con pausa, optimización opcional, manual STE adaptado al español y molde de cartera. Pruebas simuladas sin hardware. No se confirma el búfer físico; validar por etapas con portabolígrafo. EXE no firmado. Verificar físicamente la versión nueva."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

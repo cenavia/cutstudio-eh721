@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Manual CutStudio EH721 — v0.8</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+<style>body{max-width:900px;color:#182d37;font-family:Segoe UI,Arial,sans-serif}h1,h2{color:#126b65}table{width:100%;font-size:0.92em}th{background:#e3efed}td,th{padding:7px}strong{color:#334155}nav{background:#f1f7f6;padding:20px;border-radius:8px}</style>
+</head>
+<body>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#cutstudio-eh721-manual-de-uso-y-pruebas"
+id="toc-cutstudio-eh721-manual-de-uso-y-pruebas">CutStudio EH721 —
+Manual de uso y pruebas</a>
+<ul>
+<li><a href="#alcance-y-convenciones" id="toc-alcance-y-convenciones">1.
+Alcance y convenciones</a></li>
+<li><a href="#inst-01-instalar-cutstudio"
+id="toc-inst-01-instalar-cutstudio">2. INST-01 — Instalar
+CutStudio</a></li>
+<li><a href="#con-01-conectar-el-plotter"
+id="toc-con-01-conectar-el-plotter">3. CON-01 — Conectar el
+plotter</a></li>
+<li><a href="#cal-01-calibrar" id="toc-cal-01-calibrar">4. CAL-01 —
+Calibrar</a></li>
+<li><a href="#dis-01-importar-un-diseño"
+id="toc-dis-01-importar-un-diseño">5. DIS-01 — Importar un
+diseño</a></li>
+<li><a href="#usb-01-configurar-el-perfil"
+id="toc-usb-01-configurar-el-perfil">6. USB-01 — Configurar el
+perfil</a></li>
+<li><a href="#usb-02-validar-trabajos-grandes"
+id="toc-usb-02-validar-trabajos-grandes">7. USB-02 — Validar trabajos
+grandes</a></li>
+<li><a href="#geo-01-optimizar-geometría"
+id="toc-geo-01-optimizar-geometría">8. GEO-01 — Optimizar
+geometría</a></li>
+<li><a href="#mod-01-probar-la-cartera"
+id="toc-mod-01-probar-la-cartera">9. MOD-01 — Probar la cartera</a></li>
+<li><a href="#cdr-01-guardar-la-cartera-en-coreldraw"
+id="toc-cdr-01-guardar-la-cartera-en-coreldraw">10. CDR-01 — Guardar la
+cartera en CorelDRAW</a></li>
+<li><a href="#dia-01-resolver-problemas"
+id="toc-dia-01-resolver-problemas">11. DIA-01 — Resolver
+problemas</a></li>
+<li><a href="#restricciones-de-la-versión"
+id="toc-restricciones-de-la-versión">12. Restricciones de la
+versión</a></li>
+<li><a href="#referencia-metodológica"
+id="toc-referencia-metodológica">Referencia metodológica</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="cutstudio-eh721-manual-de-uso-y-pruebas">CutStudio EH721 —
+Manual de uso y pruebas</h1>
+<p><strong>Versión 0.8.0 · Windows 10/11 x64 · Piloto</strong></p>
+<h2 id="alcance-y-convenciones">1. Alcance y convenciones</h2>
+<p>Este manual adapta a español las reglas de escritura procedural de
+ASD-STE100, edición 9 (2025). No constituye una certificación STE.
+Utiliza imperativos, acciones individuales, términos constantes y pasos
+numerados. El producto prepara diseños vectoriales y transmite HP-GL al
+EH721. El funcionamiento físico de los bloques ampliados no está
+validado.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Término</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Trabajo</td>
+<td>Conjunto de comandos del diseño</td>
+</tr>
+<tr class="even">
+<td>Bloque</td>
+<td>Grupo de comandos completos</td>
+</tr>
+<tr class="odd">
+<td>Acceso comprobado</td>
+<td>Windows permite abrir el dispositivo</td>
+</tr>
+<tr class="even">
+<td>Transmisión completa</td>
+<td>Windows aceptó todos los bytes</td>
+</tr>
+<tr class="odd">
+<td>Corte completo</td>
+<td>El operador verificó el movimiento y la pieza</td>
+</tr>
+<tr class="even">
+<td>Tolerancia</td>
+<td>Desviación máxima permitida en la simplificación de la polilínea
+original, en mm</td>
+</tr>
+</tbody>
+</table>
+<p><strong>ADVERTENCIA:</strong> El botón Cancelar envío no detiene
+necesariamente el movimiento físico. Mantenga disponible el control de
+parada o apagado de la máquina. No toque el material mientras se
+mueve.</p>
+<p><strong>PRECAUCIÓN:</strong> No presuponga que el EH721 corta cuero o
+cartón de cualquier espesor. Valide el material, la fuerza, la cuchilla
+y la capacidad de su unidad. Use un portabolígrafo o retire la cuchilla
+durante las pruebas.</p>
+<h2 id="inst-01-instalar-cutstudio">2. INST-01 — Instalar CutStudio</h2>
+<p><strong>Requisitos:</strong> Windows x64, controlador previamente
+operativo, USB 0483:5750. 1. Cierre todas las versiones de CutStudio. 2.
+Descargue el ZIP de la versión 0.8. 3. Extraiga el ZIP en una carpeta.
+4. Compruebe el SHA-256 contra el archivo SHA256.txt. 5. Ejecute
+CutStudio_Setup_v0.8.0.exe. 6. Confirme la instalación. 7. Abra
+CutStudio desde el acceso directo v0.8.</p>
+<p><strong>Resultado:</strong> CutStudio abre la interfaz principal. La
+versión anterior permanece instalada. <strong>Nota:</strong> El
+instalador no tiene firma digital. No desactive SmartScreen ni el
+antivirus. Verifique el origen del paquete.</p>
+<h2 id="con-01-conectar-el-plotter">3. CON-01 — Conectar el plotter</h2>
+<ol type="1">
+<li>Cargue papel de descarte en el plotter.</li>
+<li>Ajuste los rodillos según el material.</li>
+<li>Instale un portabolígrafo o retire la cuchilla.</li>
+<li>Conecte el cable USB.</li>
+<li>Encienda el plotter.</li>
+<li>Abra CutStudio.</li>
+<li>Espere el indicador verde «Conectado · acceso comprobado».</li>
+<li>Seleccione HP-GL inicializado (IN/SP1).</li>
+</ol>
+<p><strong>Resultado:</strong> Windows permite el acceso USB. Esto no
+demuestra que el plotter haya ejecutado un comando.</p>
+<h2 id="cal-01-calibrar">4. CAL-01 — Calibrar</h2>
+<ol type="1">
+<li>Pulse Diseño de prueba.</li>
+<li>Abra la pestaña Material.</li>
+<li>Introduzca el ancho útil real del material.</li>
+<li>Introduzca la longitud útil real del material.</li>
+<li>Introduzca el margen.</li>
+<li>Configure el origen desde el panel físico.</li>
+<li>Marque «Confirmé origen, escala y dispositivo».</li>
+<li>Pulse Enviar al plotter.</li>
+<li>Lea la advertencia.</li>
+<li>Confirme el movimiento.</li>
+<li>Espere la parada física del cabezal.</li>
+<li>Mida el cuadrado de 50 mm.</li>
+<li>Verifique el resultado contra la medida del diseño.</li>
+</ol>
+<p><strong>Resultado:</strong> El cuadrado mide 50 mm en cada eje dentro
+de la tolerancia requerida. Si no coincide, ajuste la calibración X/Y
+antes de cortar.</p>
+<h2 id="dis-01-importar-un-diseño">5. DIS-01 — Importar un diseño</h2>
+<ol type="1">
+<li>En CorelDRAW, convierta los textos a curvas.</li>
+<li>Separe las referencias y las líneas de doblez del corte.</li>
+<li>Guarde el diseño de corte como CDR o SVG.</li>
+<li>Abra CutStudio.</li>
+<li>Pulse Abrir CDR / SVG.</li>
+<li>Seleccione el archivo.</li>
+<li>Revise los contornos en la vista previa.</li>
+<li>Compruebe el ancho del diseño.</li>
+<li>Compruebe la longitud del diseño.</li>
+<li>Compruebe el número de contornos.</li>
+</ol>
+<p><strong>PRECAUCIÓN:</strong> CutStudio aún no selecciona operaciones
+por capas. Utilice archivos separados para corte, guías y prueba de
+perforación.</p>
+<h2 id="usb-01-configurar-el-perfil">6. USB-01 — Configurar el
+perfil</h2>
+<p>Abra la pestaña USB.</p>
+<table>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 40%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Campo</th>
+<th style="text-align: right;">Valor inicial</th>
+<th>Función</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Habilitar USB extendido (piloto)</td>
+<td style="text-align: right;">Desactivado</td>
+<td>Autoriza la prueba por bloques en la sesión</td>
+</tr>
+<tr class="even">
+<td>Máximo trabajo (bytes)</td>
+<td style="text-align: right;">16384</td>
+<td>Límite ampliado del trabajo</td>
+</tr>
+<tr class="odd">
+<td>Bloque (bytes)</td>
+<td style="text-align: right;">512</td>
+<td>Tamaño máximo de cada bloque HP-GL</td>
+</tr>
+<tr class="even">
+<td>Pausa USB (ms)</td>
+<td style="text-align: right;">1000</td>
+<td>Tiempo mínimo entre bloques</td>
+</tr>
+<tr class="odd">
+<td>Tolerancia (mm)</td>
+<td style="text-align: right;">0</td>
+<td>Simplificación de geometría</td>
+</tr>
+<tr class="even">
+<td>Eliminar contornos idénticos</td>
+<td style="text-align: right;">Desactivado</td>
+<td>Elimina duplicados exactos en igual orden o inverso</td>
+</tr>
+</tbody>
+</table>
+<p>Los límites seleccionables son 2048, 16384, 65536, 262144 y 500000
+bytes. Los bloques seleccionables son 128, 256, 512, 1024 y 2048 bytes.
+La pausa admite 250 a 5000 ms. Estos valores son parámetros de prueba,
+no capacidades confirmadas del fabricante.</p>
+<ol type="1">
+<li>Seleccione el límite de trabajo.</li>
+<li>Seleccione el tamaño de bloque.</li>
+<li>Introduzca la pausa USB.</li>
+<li>Pulse Guardar perfil.</li>
+</ol>
+<p><strong>Resultado:</strong> CutStudio conserva los parámetros. La
+autorización del modo extendido no se conserva al reiniciar.</p>
+<h2 id="usb-02-validar-trabajos-grandes">7. USB-02 — Validar trabajos
+grandes</h2>
+<p><strong>ADVERTENCIA:</strong> El modo extendido no recibe
+confirmación del búfer del EH721. Una pausa no garantiza que haya
+espacio en el búfer. No utilice material de producción antes de validar
+el perfil. 1. Complete CAL-01. 2. Abra un diseño de prueba que supere
+2048 bytes. 3. Abra la pestaña USB. 4. Seleccione 16384 bytes como
+límite. 5. Seleccione 512 bytes como bloque. 6. Introduzca 1000 ms como
+pausa. 7. Marque «Habilitar USB extendido (piloto)». 8. Marque la
+confirmación de origen, escala y dispositivo. 9. Pulse Enviar al
+plotter. 10. Lea la advertencia específica del modo extendido. 11.
+Confirme la prueba. 12. Observe el movimiento durante toda la prueba.
+13. Espere la parada física del cabezal. 14. Compare los contornos con
+la vista previa. 15. Registre el número de bytes y el resultado.</p>
+<p>Si una prueba es correcta, repita el procedimiento con un trabajo
+mayor. Aumente el límite de forma gradual. No aumente el límite y
+reduzca la pausa simultáneamente.</p>
+<p><strong>Resultado:</strong> El operador determina si el perfil es
+apto para esa clase de trabajo. La barra representa bytes enviados a
+Windows, no avance físico.</p>
+<h2 id="geo-01-optimizar-geometría">8. GEO-01 — Optimizar geometría</h2>
+<ol type="1">
+<li>Importe un diseño.</li>
+<li>Anote el número de nodos mostrado.</li>
+<li>Abra la pestaña USB.</li>
+<li>Introduzca una tolerancia de 0,05 mm.</li>
+<li>Revise la vista previa.</li>
+<li>Compare el número de nodos con el valor inicial.</li>
+<li>Compruebe las dimensiones y los contornos.</li>
+<li>Si hay cambios no aceptables, establezca la tolerancia en 0.</li>
+<li>Active Eliminar contornos idénticos solo si no necesita repetir
+cortes.</li>
+<li>Revise de nuevo la vista previa.</li>
+<li>Confirme el origen, escala y dispositivo.</li>
+</ol>
+<p><strong>Nota:</strong> La simplificación conserva los extremos y
+limita la desviación respecto a la polilínea aplanada. No certifica la
+topología. Las trayectorias muy pequeñas o largas se conservan. La
+eliminación de duplicados exactos no elimina solapes parciales ni busca
+todas las rotaciones posibles de un contorno.</p>
+<h2 id="mod-01-probar-la-cartera">9. MOD-01 — Probar la cartera</h2>
+<p>El paquete Cartera_Hombre contiene ocho piezas, una ventana de
+identificación y 477 círculos de prueba. El contorno conjunto mide 460 ×
+268 mm. El tamaño de página es 480 × 288 mm.</p>
+<ol type="1">
+<li>Abra Cartera_Hombre_Corte.svg.</li>
+<li>Compruebe los nueve contornos.</li>
+<li>Compruebe el ancho de 460 mm.</li>
+<li>Compruebe la longitud de 268 mm.</li>
+<li>Ejecute CAL-01 si no ha calibrado el equipo.</li>
+<li>Abra Cartera_Hombre_PruebaCompleja.svg para probar la transmisión
+ampliada.</li>
+<li>Compruebe los 486 contornos.</li>
+<li>Consulte el número de bytes indicado.</li>
+<li>Seleccione el menor límite que admita el trabajo.</li>
+<li>Ejecute USB-02 sobre papel después de validar trabajos
+intermedios.</li>
+</ol>
+<p><strong>PRECAUCIÓN:</strong> Los círculos representan referencias de
+costura. No use la cuchilla para crear esos orificios en cuero sin
+validar un proceso apropiado. No envíe Cartera_Hombre_Guia.svg: incluye
+rótulos y líneas de referencia.</p>
+<h2 id="cdr-01-guardar-la-cartera-en-coreldraw">10. CDR-01 — Guardar la
+cartera en CorelDRAW</h2>
+<ol type="1">
+<li>Abra CorelDRAW.</li>
+<li>Abra Cartera_Hombre_Corte.svg.</li>
+<li>Compruebe la escala en milímetros.</li>
+<li>Seleccione Archivo &gt; Guardar como.</li>
+<li>Seleccione el formato CDR.</li>
+<li>Guarde Cartera_Hombre_Corte.cdr.</li>
+<li>Repita el procedimiento con la guía si necesita editarla.</li>
+</ol>
+<p><strong>Resultado:</strong> CorelDRAW genera un archivo CDR nativo.
+CutStudio no crea archivos CDR.</p>
+<h2 id="dia-01-resolver-problemas">11. DIA-01 — Resolver problemas</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Síntoma</th>
+<th>Acción</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>USB desconectado</td>
+<td>Compruebe el cable y los controladores existentes.</td>
+</tr>
+<tr class="even">
+<td>No aparece verde</td>
+<td>Pulse Comprobar acceso. Consulte Registro.</td>
+</tr>
+<tr class="odd">
+<td>Botón bloqueado: límite USB</td>
+<td>Consulte los bytes. Compacte, divida o pruebe un perfil
+extendido.</td>
+</tr>
+<tr class="even">
+<td>Botón bloqueado: confirmar</td>
+<td>Revise el origen. Marque la confirmación.</td>
+</tr>
+<tr class="odd">
+<td>Diseño fuera del material</td>
+<td>Compruebe las medidas físicas. Ajuste el material o divida el
+diseño.</td>
+</tr>
+<tr class="even">
+<td>Corte incompleto o movimiento incorrecto</td>
+<td>Detenga físicamente la máquina. Inspeccione el búfer. No reenvíe
+automáticamente.</td>
+</tr>
+<tr class="odd">
+<td>Error o desconexión durante el envío</td>
+<td>Cancele el envío local. Inspeccione la máquina. Configure nuevamente
+el origen.</td>
+</tr>
+<tr class="even">
+<td>Texto no admitido</td>
+<td>Convierta el texto a curvas en CorelDRAW.</td>
+</tr>
+<tr class="odd">
+<td>SmartScreen</td>
+<td>Verifique la procedencia. No desactive la protección.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="restricciones-de-la-versión">12. Restricciones de la
+versión</h2>
+<ul>
+<li>USB extendido es experimental. No hay confirmación de capacidad del
+búfer ni flujo físico.</li>
+<li>Se conserva la ruta anterior para trabajos de hasta 2048 bytes.</li>
+<li>DMPL mantiene el límite de 2048 bytes; el perfil extendido solo
+aplica a HP-GL.</li>
+<li>El trabajo máximo de la aplicación es 500000 bytes.</li>
+<li>No hay reenvío automático, registro óptico, compensación de
+cuchilla, nesting ni selección de capas todavía.</li>
+<li>Las pruebas de Windows son simuladas; el plotter físico y el armado
+de la cartera requieren verificación.</li>
+</ul>
+<h2 id="referencia-metodológica">Referencia metodológica</h2>
+<p>ASD-STE100, Issue 9, Part 1, Section 5: Procedural writing.
+Adaptación al español, no certificada.
+https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf</p>
+</body>
+</html>
