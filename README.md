@@ -4,9 +4,9 @@ Aplicación de escritorio autónoma para Windows 10/11 x64 orientada a preparar 
 
 ## Versión 0.10.0 — operaciones por capas y colores
 
-[Versiones e instaladores](https://github.com/cenavia/cutstudio-eh721/releases) · [Manual de operaciones](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.10-operations/docs/Manual_CutStudio_v0.10_Operaciones.md) · [Compilación y pruebas Windows](https://github.com/cenavia/cutstudio-eh721/actions/runs/50573700509).
+[Descargar instalador v0.10.0](https://github.com/cenavia/cutstudio-eh721/releases/download/v0.10.0-pilot.9/CutStudio_EH721_v0.10.0_USB_Piloto.zip) · [Manual de operaciones](https://github.com/cenavia/cutstudio-eh721/blob/pilot/v0.10-operations/docs/Manual_CutStudio_v0.10_Operaciones.md) · [Compilación y pruebas Windows](https://github.com/cenavia/cutstudio-eh721/actions/runs/50573700509).
 
-Filtra corte (incluidos interiores), doblez, perforación y marcado; protege referencias y excluye grupos sin clasificar. Los colores sugieren operaciones, no autorizan corte. Conserva las coordenadas del diseño completo y exige confirmar la herramienta de las operaciones distintas de corte. No cambia fuerza ni herramienta automáticamente. La conversión CDR puede perder nombres de capas; verifique la clasificación. El perfil USB ampliado sigue siendo experimental. Código en `pilot/v0.10-operations`. Validación en hardware pendiente.
+Filtra corte (incluidos interiores), doblez, perforación y marcado; protege referencias y excluye grupos sin clasificar. Los colores sugieren operaciones, no autorizan corte. Conserva las coordenadas del diseño completo y exige confirmar la herramienta de las operaciones distintas de corte. No cambia fuerza ni herramienta automáticamente. La conversión CDR puede perder nombres de capas; verifique la clasificación. El perfil USB ampliado sigue siendo experimental. Código en `pilot/v0.10-operations`. Compilación y pruebas Windows aprobadas; validación en hardware pendiente.
 
 ## Versión 0.9.0 — optimización geométrica
 
