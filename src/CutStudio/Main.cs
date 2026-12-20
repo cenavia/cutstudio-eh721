@@ -123,7 +123,7 @@ namespace CutStudio {
   public void VerifyLayout(){
    WindowState=FormWindowState.Normal;StartPosition=FormStartPosition.Manual;Location=new Point(10,10);ShowInTaskbar=false;
    Size=new Size(1024,640);Show();Application.DoEvents();LoadSample();Application.DoEvents();
-   void Inside(Control c){var screen=c.RectangleToScreen(c.ClientRectangle);var area=RectangleToScreen(ClientRectangle);if(!c.Visible||screen.Width<=0||screen.Height<=0||!area.Contains(screen))throw new InvalidOperationException("Control fuera de ventana: "+c.Text+" "+screen+" / "+area);}
+   void Inside(Control c){var screen=c.RectangleToScreen(c.ClientRectangle);var area=RectangleToScreen(ClientRectangle);if(!c.Visible||screen.Width<=0||screen.Height<=0||!area.Contains(screen)){var details="";for(Control a=c;a!=null;a=a.Parent){details+=" | "+a.GetType().Name+" "+a.RectangleToScreen(a.ClientRectangle);if(a is TableLayoutPanel table)details+=" rows="+string.Join(",",table.GetRowHeights());}throw new InvalidOperationException("Control fuera de ventana: "+c.Text+" "+screen+" / "+area+details);}}
    foreach(var size in new[]{new Size(1024,640),new Size(1280,720)}){
     Size=size;PerformLayout();Application.DoEvents();Inside(send);Inside(cancel);Inside(confirmed);Inside(lastResult);Inside(status);Inside(connection);Inside(import);
     tabs.SelectedIndex=0;Application.DoEvents();Inside(ports);Inside(probe);Inside(protocol);
@@ -135,7 +135,7 @@ namespace CutStudio {
    if(Icon==null)throw new InvalidOperationException("Icono no disponible.");
    Close();
   }
-  static TableLayoutPanel Grid(int cols,int rows,Color bg)=>new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=cols,RowCount=rows,Margin=Padding.Empty,BackColor=bg,CellBorderStyle=TableLayoutPanelCellBorderStyle.None};
+  static TableLayoutPanel Grid(int cols,int rows,Color bg){var g=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=cols,RowCount=rows,Margin=Padding.Empty,BackColor=bg,CellBorderStyle=TableLayoutPanelCellBorderStyle.None,AutoSize=false};if(cols==1)g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));if(rows==1)g.RowStyles.Add(new RowStyle(SizeType.Percent,100));return g;}
   TableLayoutPanel AddTab(string name){
    var page=new TabPage(name){Padding=Padding.Empty,BackColor=Color.White};
    var viewport=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Color.White};
