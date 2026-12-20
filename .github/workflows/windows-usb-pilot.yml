@@ -1,7 +1,7 @@
 name: Windows USB pilot
 on:
   push:
-    branches: ['pilot/v0.5-ui']
+    branches: ['pilot/v0.6-autoconnect']
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,6 +24,11 @@ jobs:
         run: |
           $p = Start-Process -FilePath "$PWD/publish/CutStudio.exe" -ArgumentList '--ci-self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Smoke test failed: $($p.ExitCode)" }
+      - name: Verify automatic connection state transitions (simulated USB)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD/publish/CutStudio.exe" -ArgumentList '--ci-connection-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { if(Test-Path connection-error.txt){Get-Content connection-error.txt}; throw "Connection test failed: $($p.ExitCode)" }
       - name: Verify UI geometry and render preview (no hardware)
         shell: pwsh
         run: |
@@ -34,21 +39,21 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item publish/CutStudio.exe dist/CutStudio_Setup_v0.5.0.exe
-          Copy-Item docs/CutStudio-v0.5-Interfaz.md dist/
-          $hash=(Get-FileHash dist/CutStudio_Setup_v0.5.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  CutStudio_Setup_v0.5.0.exe" | Set-Content dist/SHA256.txt
-          Compress-Archive -Path dist/* -DestinationPath CutStudio_EH721_v0.5.0_USB_Piloto.zip
+          Copy-Item publish/CutStudio.exe dist/CutStudio_Setup_v0.6.0.exe
+          Copy-Item docs/CutStudio-v0.6-Conexion.md dist/
+          $hash=(Get-FileHash dist/CutStudio_Setup_v0.6.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  CutStudio_Setup_v0.6.0.exe" | Set-Content dist/SHA256.txt
+          Compress-Archive -Path dist/* -DestinationPath CutStudio_EH721_v0.6.0_USB_Piloto.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: CutStudio-EH721-v0.5.0-Windows-USB
-          path: CutStudio_EH721_v0.5.0_USB_Piloto.zip
+          name: CutStudio-EH721-v0.6.0-Windows-USB
+          path: CutStudio_EH721_v0.6.0_USB_Piloto.zip
       - name: Publish pilot prerelease
-        if: github.ref == 'refs/heads/pilot/v0.5-ui'
+        if: github.ref == 'refs/heads/pilot/v0.6-autoconnect'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.5.0-pilot.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag CutStudio_EH721_v0.5.0_USB_Piloto.zip layout-preview.png --target $env:GITHUB_SHA --prerelease --title "CutStudio v0.5.0 USB piloto ($env:GITHUB_RUN_NUMBER)" --notes "Compilado y autopruebas Windows sin hardware. Interfaz alineada, icono propio, vista previa de diseño y prueba de visibilidad. Motor de corte v0.4 conservado; usuario confirmó funcionamiento previo. EXE no firmado. Verificar físicamente la versión nueva."
+          $tag = "v0.6.0-pilot.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag CutStudio_EH721_v0.6.0_USB_Piloto.zip layout-preview.png --target $env:GITHUB_SHA --prerelease --title "CutStudio v0.6.0 USB piloto ($env:GITHUB_RUN_NUMBER)" --notes "Compilado y autopruebas Windows sin hardware. Detección automática USB, comprobación sin comandos, reconexión sin reanudar corte y pruebas simuladas de conexión. Motor de corte v0.4 conservado; usuario confirmó funcionamiento previo. EXE no firmado. Verificar físicamente la versión nueva."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

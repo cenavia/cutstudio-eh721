@@ -40,3 +40,7 @@ Prueba primero con portabolígrafos o cuchilla retirada. Los valores de conexió
 ## Licencias
 
 El código original se publica en repositorio privado sin asignar licencia open source por defecto. Los componentes de terceros conservan sus licencias; consulta [THIRD_PARTY](src/CutStudio/THIRD_PARTY.md) y los avisos contenidos en `runtime.zip` antes de redistribuir el producto.
+
+## Piloto v0.6 — detección automática USB
+
+La [guía de conexión automática](docs/CutStudio-v0.6-Conexion.md) explica los estados y la reconexión segura. El acceso USB se comprueba automáticamente sin enviar comandos de corte. [Descargas de versiones](https://github.com/cenavia/cutstudio-eh721/releases).

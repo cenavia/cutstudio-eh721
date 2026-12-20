@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using System.Xml;
 namespace CutStudio {
  public static class Converter {
-  public static string RuntimeFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CutStudioEH721-v05","runtime"); } }
+  public static string RuntimeFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CutStudioEH721-v06","runtime"); } }
   static readonly object gate=new object();
   public static string FindConverter() {return Path.Combine(RuntimeFolder,"cdr2xhtml.exe");}
   public static string EnsureRuntime() {
